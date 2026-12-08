@@ -18,6 +18,7 @@ import align
 import cmp_picky
 import spec
 from paper_sound import capacity, do_print, write_wav
+from read_tracks import cut_off
 
 
 def wavs(x, y, sr):
@@ -84,6 +85,16 @@ def main():
         got = len([f for f in os.listdir(d) if f.endswith(".png")])
         assert got == want, (f"{held} s on a {secs} s sheet printed {got} "
                              f"sheets, not {want}: print and capacity disagree")
+
+    # read_tracks.cut_off: strokes running off the scan are a cut sheet; the
+    # scanner's dark band along an edge, with clean strokes above it, is not
+    page = np.zeros((600, 600), np.uint8)
+    for x in range(100, 500, 40):
+        page[100:, x:x + 6] = 200
+    assert cut_off(page) and "bottom" in cut_off(page), "a cut sheet went unsaid"
+    page[500:] = 0
+    page[597:] = 255
+    assert cut_off(page) is None, "the scanner's edge band read as a cut sheet"
 
     print("ok")
 

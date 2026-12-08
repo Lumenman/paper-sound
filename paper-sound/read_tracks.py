@@ -416,6 +416,49 @@ def odd_lane(lanes):
     return None
 
 
+CUT_EDGE, CUT_DEEP, CUT_PX = 3, (20, 60), 10   # border rows, rows inside, px of stroke (3 runs at least)
+CUT_CORNER, CUT_RUN = 100, 30                   # px of each corner left out; longest run that is a stroke
+
+
+def cut_off(ink):
+    """What to say about a sheet that runs off the scan, or None if it fits.
+
+    Takes the scan as loaded, before trim_paper: after it every page touches
+    its own border. A lane whose end is off the glass is read short and
+    stretched like any other, and when the cut takes a clock with it the
+    retiming tilts every second across the page -- scan_159/161 (print 2026-11)
+    read at r 0.49 and 0.64 against 0.82-0.92 for their whole siblings, and only
+    161, which lost a clock outright, said anything. The test is ink at the
+    border that carries on 20-60 px into the page: a stroke does, the scanner's
+    own dark band along an edge does not (scan_163: 1006 px at the bottom edge,
+    none of it inside; the cut ones 47-1020 px, 87-100% inside). Two more
+    things of the glass's own reach that far in and are left out: its dark
+    corner (02.png, sheetB_scan: 13-20 columns, 22-30 rows; scan2_rows2: 101
+    rows), so the corners are not looked at; and a shadow band along a side
+    (04.png: 122 px wide, 4776 rows long), so only runs along the edge as short
+    as a stroke count -- the cut ones cross it in runs of 4-19 px, 12 runs and
+    more, the glass's own marks here in 43 px and up, broken into two or three.
+    """
+    lvl = ink_level(ink, float(np.median(ink[::16, ::16])))
+    sides = []
+    for name, m in (("top", ink[:CUT_DEEP[1]]), ("bottom", ink[::-1][:CUT_DEEP[1]]),
+                    ("left", ink[:, :CUT_DEEP[1]].T), ("right", ink[:, ::-1][:, :CUT_DEEP[1]].T)):
+        m = m > lvl
+        d = np.diff(np.r_[0, m[:CUT_EDGE].any(0) & m[CUT_DEEP[0]:].any(0), 0].astype(int))
+        a, b = np.flatnonzero(d == 1), np.flatnonzero(d == -1)
+        # strokes only, and away from the corners -- in that order, or a corner cut down a band leaves a stroke
+        keep = (b - a <= CUT_RUN) & (a >= CUT_CORNER) & (b <= m.shape[1] - CUT_CORNER)
+        n = int((b - a)[keep].sum())
+        if n >= CUT_PX and keep.sum() >= 3:
+            sides.append(f"{name} ({n} px)")
+    if sides:
+        return (f"the ink runs off the scan at the {', '.join(sides)} -- the "
+                f"sheet was not all on the glass, and a lane cut short there "
+                f"reads out of time, worst where a clock was cut. Rescan it "
+                f"with the whole sheet inside the glass")
+    return None
+
+
 def cut_grid(prof, pitch, stat=np.mean):
     """The grid of this pitch whose cut lines carry the least ink: (ink, cuts).
 

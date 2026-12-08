@@ -72,7 +72,7 @@ import wave
 import numpy as np
 from PIL import Image
 
-from read_tracks import (cumsum_at, declick, find_tracks,
+from read_tracks import (cumsum_at, cut_off, declick, find_tracks,
                          full_scale, highpass, ink_lean, ink_level, ink_rows,
                          load_ink, odd_lane, resample, write_wav)
 
@@ -548,6 +548,7 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     on the platen -- so it is kept for the crooked sheet, not for the average
     one. It costs nothing and needs no mark on the page.
     """
+    cut = cut_off(ink)
     ink = trim_paper(ink)
     lanes = find_tracks(ink, pitch)
     span = int(np.median([b - a for a, b in lanes]))
@@ -562,7 +563,7 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     if narrow is None:
         narrow = APERTURE * span / PITCH
 
-    for said in (odd_lane(lanes), steepened(ink, lanes)):
+    for said in (cut, odd_lane(lanes), steepened(ink, lanes)):
         if said:
             print(said)
 

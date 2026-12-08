@@ -57,7 +57,7 @@ from paper_sound import (APERTURE, DPI, PILOT, PILOT_END, PITCH, STICKY,
                          STROKE, clock_order, lane_centroid, lane_drift,
                          lay_out, pilot_bin, pilot_lane, render_page,
                          trim_paper)
-from read_tracks import find_tracks, ink_rows, load_ink, mend_png, odd_lane
+from read_tracks import cut_off, find_tracks, ink_rows, load_ink, mend_png, odd_lane
 
 # ------------------------------------------------------------------- defaults
 # Every default lives here; the command line only overrides them, the same way
@@ -266,7 +266,11 @@ def cut(path, outdir, pitch=None, bleed=BLEED, turn=None, negative=NEGATIVE,
     at the 38.7 px figure and the mask cuts into the stroke it was meant to
     keep.
     """
-    ink = trim_paper(load_ink(path))
+    ink = load_ink(path)
+    said = cut_off(ink)         # before the trim: after it every page touches its border
+    if said:
+        print(f"{path}: {said}")
+    ink = trim_paper(ink)
     lanes = find_tracks(ink, pitch)
     if not lanes:
         raise SystemExit(f"{path}: no lanes found")

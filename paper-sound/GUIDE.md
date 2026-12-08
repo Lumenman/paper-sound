@@ -342,6 +342,7 @@ the work, the read carries on, but each one means something.
 | `both clocks read as a sheet printed with --rows 3` | a sheet at 3 or 4 read without `--rows`; the clock warnings below are this | read again with the `--rows` it named |
 | `a clock says 2 rows to the sample and that takes two agreeing` | one clock of two was recognised | if the sheet is at 2, `--rows 2` |
 | `2 clock lanes found, carriage ripple 1.47 samples rms` | normal: 0.08 on a render, about 1.5 on paper | nothing |
+| `the ink runs off the scan at the bottom (550 px)` | part of the sheet was off the glass; cut lanes and a cut clock read out of time | **important**: rescan with the whole sheet on the glass, the read is unreliable |
 | `lane 3 of 40 is 8 px against a median of 38` | something on the sheet was segmented as a lane | **important**: everything after it is shifted by a second |
 | `the drift fitted down this page says ... the ink's own edges say ...` | the drift fit left the sheet, skew read low | rescan it straighter |
 | `seconds 12, 13 of 120: no lane on the sheet to read there` | holes in the grid | silence in their place, the tail does not shift |

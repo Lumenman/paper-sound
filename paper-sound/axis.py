@@ -100,7 +100,7 @@ def window(ink, x0, x1, span, drift, narrow=None, sticky=None, width=None):
     # samples -- the window rides it, so it subtracts exactly, and the sheet's
     # lean stops being audio. Against the trace's own median instead, the whole
     # ramp stays in, and on a crooked sheet it is as large as the recording:
-    # sheetD_scan3 read 0.6887 that way against 0.9785 for the centroid, which
+    # sheetD_scan3 read 0.6887 that way against 0.9790 for the centroid, which
     # looked like a verdict on the estimator and was a verdict on this line.
     geom = centre - rel
     lane = ink[rows[0]:rows[1]].astype(np.float64)
@@ -195,7 +195,7 @@ def lane_monotone(ink, x0, x1, span, drift, narrow=None, sticky=None,
 
     This is `despeckle`'s job done in the image rather than in the finished
     trace, which is where the shape prior lives: in the trace a speck and a
-    fast transient are the same step, and despeckle costs 0.811 -> 0.753 on a
+    fast transient are the same step, and despeckle costs 0.971 -> 0.915 on a
     clean sheet for exactly that reason.
     """
     got = window(ink, x0, x1, span, drift, narrow, sticky, width)
@@ -215,8 +215,8 @@ def lane_monotone(ink, x0, x1, span, drift, narrow=None, sticky=None,
 def blots(ink, n, radius, seed=0):
     """Paste n discs of solid ink at random, the way dust and specks land.
 
-    The despeckle table in paper_sound was measured this way and the sheets it
-    used are not in the tree, so it is written down here instead of described.
+    The despeckle table in paper_sound was measured this way, with the discs
+    kept inside the ink block: one that lands in the margin becomes a lane.
     """
     rng = np.random.default_rng(seed)
     out = ink.copy()
@@ -238,7 +238,7 @@ def blots(ink, n, radius, seed=0):
 def curve(ink, floor):
     """A levels tool: crush everything paler than `floor`, restretch to 255.
 
-    The move the README prices at 8.6 dB, applied on purpose so that one scan
+    The move that cost one light print 8.6 dB (README), applied on purpose so that one scan
     can be read with it and without it and nothing else differs. Monotone, so
     the axis is not supposed to care.
     """

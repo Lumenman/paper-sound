@@ -548,7 +548,7 @@ python paper-sound/picky.py x 50 1 d 165 1 0.95 pdp 13216 24 "strips/*.tif"
 ```
 
 Two arguments matter here: `165` instead of `330` (no 20 Hz high-pass on each
-strip, which costs 0.93 → 0.73) and the row rate instead of the audio rate.
+strip, which costs 0.955 → 0.950) and the row rate instead of the audio rate.
 The intensity exponent is left at one: it was measured and means nothing
 (LAB §21.2). `picky` now prints what it made of these numbers itself; if the
 terminal shows something other than what you expected, the command was typed
@@ -559,7 +559,7 @@ from this cutter:
 
 - `--aperture N`: close the centroid window to N px around the stroke. For
   **someone else's** crop, not aimed by a mask: on a bare cut of
-  `sheetD_scan2` it is 0.6314 → 0.9110. On a strip from `cut_lanes` it gives
+  `sheetD_scan2` it is 0.6419 → 0.9536 with `--sticky 241`. On a strip from `cut_lanes` it gives
   nothing.
 - `--no-invert`: do not invert a paper-white frame. By default `picky` inverts
   by itself, so the cutter's `--no-negative` no longer breaks it.

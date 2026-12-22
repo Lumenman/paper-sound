@@ -59,7 +59,7 @@ Three named options may appear anywhere among the arguments above:
                frame.  Off by default.  It is for a crop that has NOT been
                masked down to its own stroke already: on one that has it is
                worth nothing, and on one that has not it recovered
-               0.6314 -> 0.9110 of median r on a test sheet.
+               0.6419 -> 0.9536 of median r on a test sheet, with --sticky 241.
 --sticky N     rows the window's aim leans on, default 11.  Has to be chosen
                for the input: 11 suits a masked strip and around 241 an
                unmasked one.  Only meaningful with --aperture.
@@ -209,22 +209,20 @@ def narrow_centroid(F, W, narrow, sticky, passes=12):
     nothing. It is for a crop that has NOT been masked. Measured on an
     unmasked cut of sheetD_scan2 (41 px pitch), median r over the seconds:
 
-        picky as it stands              0.6314
-        --aperture 8 --sticky 0         0.5115   window loses the stroke
-        --aperture 8 --sticky 11        0.7226
-        --aperture 8 --sticky 241       0.9110
+        picky as it stands              0.6419
+        --aperture 8 --sticky 0         0.4193   window loses the stroke
+        --aperture 8 --sticky 11        0.8663
+        --aperture 8 --sticky 241       0.9536
         the same sheet cut WITH a mask  0.9548
 
-    So it recovers most of what the mask is worth and not all of it: a strip
-    does not carry where the neighbouring lanes are, and on a 41 px pitch that
-    is the last 3 dB. On a wide pitch it recovers the lot -- sheetC, 79 px
-    lanes, reads 0.8553 unmasked with --aperture 16 against 0.8577 masked
-    without it. On a masked strip it is worth nothing at all and can cost:
-    sheetD_scan2 masked reads 0.9548 plain and 0.9536 with --aperture 8.
+    So it recovers what the mask is worth, to 0.1 dB. On a wide pitch too --
+    sheetC, 79 px lanes, reads 0.8441 unmasked with --aperture 16 --sticky 241
+    against 0.8387 masked without it. On a masked strip it is worth nothing:
+    sheetD_scan2 masked reads 0.9548 plain and 0.9540 with --aperture 8.
 
     `sticky` is the one number that has to be chosen for the input rather than
-    once: 11 on a masked strip, ~241 on an unmasked one, and 241 on a masked
-    one costs 0.9536 -> 0.9435. It scales with how many rows the paper spends
+    once: ~241 on an unmasked strip, where 11 leaves 0.9536 at 0.8663; on a
+    masked one 11 and 241 read the same. It scales with how many rows the paper spends
     per sample, which the picture does not say.
     """
     F = np.asarray(F, np.float64)
@@ -246,8 +244,8 @@ def narrow_centroid(F, W, narrow, sticky, passes=12):
     # Flat at four apertures for the sticky passes, then down onto the
     # stroke, which is paper_sound's own schedule. A taper from the whole
     # frame down was tried instead, on the reasoning that picky is not told
-    # how wide a lane is: it reads 0.9000 against 0.9110 on an unmasked cut of
-    # sheetD_scan2, because the wider a mis-aimed window is the more of the
+    # how wide a lane is: it read 0.9000 against 0.9110 on the unmasked cut of
+    # sheetD_scan2 it was tried on, because the wider a mis-aimed window is the more of the
     # neighbouring lane it collects to be mis-aimed by. Kept flat.
     wide = min(4 * narrow, h)
     schedule = [(wide, sticky)] * passes + [(2 * narrow, 0), (narrow, 0)]
@@ -313,8 +311,8 @@ def process_single(path, output, Emode, Ipower, Fmat, corr1, Pc, wavscale,
     # first moment of THAT follows the paper: the trace is a thin dip in a
     # bright field, so what comes back is diluted and mirrored -- r = -1.000
     # against the audio, on a sheet printed from it. Measured on an unmasked
-    # cut of sheetD_scan2, median r over the seconds: 0.3841 paper-white
-    # against 0.6314 inverted, and with --aperture on, 0.1567 against 0.9110,
+    # cut of sheetD_scan2, median r over the seconds: 0.3487 paper-white
+    # against 0.6419 inverted, and with --aperture on, 0.2639 against 0.9536,
     # because a window told to close on the brightest thing in a paper-white
     # frame closes on paper. Judged by the median: a curve fills a tenth of
     # its frame, so the median is the ground, and a ground above the middle of

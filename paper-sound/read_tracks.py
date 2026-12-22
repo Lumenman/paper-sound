@@ -52,14 +52,14 @@ PEAK = 99     # percentile of the ROW maxima taken as the level of the ink, in
               # here, in dB against the read they gave off max():
               #
               #                 99.9    99     95
-              #   scan_rows1   +0.94  +6.55  +6.59   (23 bad seconds -> 9)
-              #   sheetC       -0.13  +0.19  +0.23
-              #   sheetD_scan3 +0.02  +0.04  -2.22
-              #   sheetB       -0.01  -0.77  -0.72
-              #   the other 10  0.00   0.00  +0.15 and under
+              #   scan_rows1   +0.02  +0.09  +0.10
+              #   sheetD_scan3  0.00   0.00  -0.40
+              #   the other 12  0.00  +0.01 and under
               #
-              # 99.9 is max() again and does nothing; 95 reaches far enough
-              # into the flank of the stroke to cost sheetD_scan3 its read.
+              # The clocks time the lanes now, so a lane's own ends matter
+              # little. By its own ink scan_rows1 gained 6.55 at 99 and
+              # sheetD_scan3 lost 2.22 at 95 (LAB 25.2), and that is still how
+              # a sheet without two good clocks is read.
               # See ink_level().
 
 
@@ -83,7 +83,8 @@ def ink_level(a, floor=0.0, q=PEAK):
     pixels. The pixels answer a different question -- most of a lane is paper,
     so a percentile of them lands on the flank of the stroke and quietly moves
     every threshold in the file down, which cost sheetD_scan3 2.2 dB and won
-    scan_rows1 7.2, i.e. it was retuning rather than repairing. A row's darkest
+    scan_rows1 7.2 with every lane timed by its own ink (-0.4 and +0.1 by the
+    clocks), i.e. it was retuning rather than repairing. A row's darkest
     pixel is the ink, in every row, which is what max() was reaching for and
     got right on a clean scan; taking the 99th of those keeps that answer and
     takes away the single pixel's vote, since a defect has to spoil one row in
@@ -427,7 +428,7 @@ def cut_off(ink):
     its own border. A lane whose end is off the glass is read short and
     stretched like any other, and when the cut takes a clock with it the
     retiming tilts every second across the page -- scan_159/161 (print 2026-11)
-    read at r 0.49 and 0.64 against 0.82-0.92 for their whole siblings, and only
+    read at r 0.45 and 0.62 against 0.93-0.95 for their whole siblings, and only
     161, which lost a clock outright, said anything. The test is ink at the
     border that carries on 20-60 px into the page: a stroke does, the scanner's
     own dark band along an edge does not (scan_163: 1006 px at the bottom edge,

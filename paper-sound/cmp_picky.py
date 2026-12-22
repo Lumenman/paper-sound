@@ -35,8 +35,9 @@ def per_second(got, sr, ref, reach=40000):
     out = {}
     # Sliced out of the whole-file high-pass, not high-passed per slice: taking
     # the baseline off each second separately quietly removes the per-lane
-    # offset too, which is the very thing a wide lane gets wrong, and lifts
-    # sheetC from 0.79 to 0.97. That is align.py's question, not score.py's.
+    # offset too, which is the very thing a wide lane gets wrong. It lifted
+    # sheetC from 0.79 to 0.97 once; strips cut today have no such offset and
+    # read 0.84 either way. That is align.py's question, not score.py's.
     # Flat seconds are kept as NaN rather than dropped. Dropped, they leave
     # `common` in main() a different set of seconds for each reader, and a
     # reader whose failures were silence gets a better median for having

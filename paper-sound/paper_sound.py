@@ -2318,7 +2318,8 @@ def selftest():
     # sheet -- and a faint sheet is the one that needs the reader -- a single
     # 255 speck put the threshold above the stroke: ink_rows() answered None
     # for a lane that was plainly there, and ink_lean() stopped reading the
-    # skew at all. See ink_level(); the fix is worth 6.6 dB on scan_rows1.
+    # skew at all. See ink_level(); the fix was worth 6.6 dB on scan_rows1
+    # while a lane was timed by its own ink, as a clockless one still is.
     faint = (sheet_ink.astype(np.float64) * (100.0 / max(sheet_ink.max(), 1))
              ).astype(np.uint8)
     speck = faint.copy()

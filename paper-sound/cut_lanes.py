@@ -29,8 +29,9 @@ does and what most things will do. A strip is therefore not a plain crop: it
 is masked down to a window riding its own stroke (APERTURE_MASK), trimmed to
 its lane's own ink and stretched so every strip is a whole second, and written
 as a negative (NEGATIVE) so that value and ink are the same thing. Measured on
-04.png against the audio that went onto it, a plain crop reads 0.0042 and the
-default strip 0.5790 -- paper_sound's own read of that sheet gets 0.4711.
+04.png against the audio that went onto it, a plain crop reads 0.003 and the
+default strip 0.713, median r over the seconds -- paper_sound's own read of
+that sheet gets 0.727.
 `--aperture 0 --no-negative` gives the untouched crop back.
 
 The one thing a sheet may not be able to tell you is which way up it lay. Two
@@ -90,15 +91,15 @@ APERTURE_MASK = APERTURE  # px of lane kept around the stroke, 0 = keep the
                         # that by closing an APERTURE onto the stroke it just
                         # found. picky.py can now be told to do the same, with
                         # --aperture, and on a strip cut without a mask that
-                        # is worth 0.6314 -> 0.9110 -- but not the whole of
-                        # what the mask is worth, because a strip does not
-                        # carry where the neighbouring lanes are, and on a
-                        # 41 px pitch the neighbour's stroke swings into the
-                        # bleed. Same sheet, same cut, mask alone: 0.9548.
+                        # is worth 0.6419 -> 0.9536, nearly all of what the
+                        # mask is worth: same sheet, mask alone, 0.9548. It
+                        # takes --sticky 241, though; at picky's own 11 the
+                        # neighbour's stroke swinging into the bleed holds it
+                        # to 0.8663.
                         # Doing it here, to the pixels, puts that read inside
                         # the file, and needs no reader to have the flag. Measured on 04.png against the
-                        # audio that went onto it: 0.0042 off the plain crop,
-                        # 0.5790 off the masked one, against 0.4711 for
+                        # audio that went onto it: 0.003 off the plain crop,
+                        # 0.713 off the masked one, against 0.727 for
                         # paper_sound's own read of the same sheet. It also
                         # trims each strip to its lane's own ink and stretches
                         # every lane to the median, because a strip that is not
@@ -111,8 +112,8 @@ NEGATIVE = True         # write the strips as negatives, ink bright on black.
                         # strip tracking the paper, and the wave comes back
                         # mirrored -- exactly r = -1.000 against the audio that
                         # was printed. picky.py now inverts such a frame
-                        # itself, so --no-negative no longer breaks it (0.3841
-                        # paper-white against 0.6314, on an unmasked cut); the
+                        # itself, so --no-negative no longer breaks it (0.3487
+                        # paper-white against 0.6419, on an unmasked cut); the
                         # default stays on for every reader that does not.
                         # A mirrored mono wave is INAUDIBLE on its own, so this
                         # is the one default here that fixes nothing you can
@@ -207,8 +208,8 @@ def clocks(ink, lanes, rows=None):
     Two clocks at the SAME rate cannot say -- that sheet was printed before the
     rates differed -- and that is worth saying out loud rather than treating as
     a quiet no: it is the one case where a sheet plays backwards and nothing
-    anywhere reports a fault. 04.png here is such a sheet, and reads 0.0042
-    against the audio that went onto it the way it was scanned and 0.5790
+    anywhere reports a fault. 04.png here is such a sheet, and reads 0.005
+    against the audio that went onto it the way it was scanned and 0.597
     turned.
     """
     span = int(np.median([b - a for a, b in lanes]))
@@ -444,7 +445,7 @@ def cut(path, outdir, pitch=None, bleed=BLEED, turn=None, negative=NEGATIVE,
             # stretched like the others. What it cannot be given is the mask,
             # and unmasked is the one state this tool exists to avoid: nine
             # tenths of what a lane-wide centroid weighs is then whatever else
-            # landed in the lane (0.0042 against 0.5790, measured on 04.png).
+            # landed in the lane (0.642 against 0.955, measured on sheetD_scan2).
             # Hence the noise about it rather than a quietly different file.
             rows = ink_rows(crop)
             print(f"{path}: strip {k:0{PAD}d} could not be aimed -- written "

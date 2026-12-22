@@ -9,9 +9,9 @@ and takes the prediction out of the scans after it. Twice: with the shape
 taken from the wav, which says how much of the error is predictable at all,
 and from the read, which is all a reader would have.
 
-Measured on sheetD, sheetB and sheetC (LAB 29.3): from the wav +2-3 dB, and it
+Measured on sheetD, sheetB and sheetC (LAB 34): from the wav +1-3 dB, and it
 carries from one sheet to another; nearly all of it is linear, the chain's own
-treble loss. From the read +0.1 to +0.8, and below zero fitted on sheetB --
+treble loss. From the read +0.1 to +0.7, and mostly below zero fitted on sheetB --
 the treble lies under the paper's noise, which is what the inverse filter
 found too. So a calibration file for the reader is not worth building.
 
@@ -19,8 +19,8 @@ found too. So a calibration file for the reader is not worth building.
 
 Last, a Wiener filter: the spectra of signal and paper noise of the fit scans,
 and the read turned down wherever the paper is the louder. It is the noise
-print a known tone or a blank stretch of paper would give. Measured (LAB 29.5):
-+0.04 to +0.16 dB, because above 1600 Hz the read and the paper are equally
+print a known tone or a blank stretch of paper would give. Measured:
+-0.65 to +0.26 dB, because above 1600 Hz the read and the paper are equally
 loud and turning one down turns down the other.
 """
 import sys

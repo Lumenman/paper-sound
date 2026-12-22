@@ -40,7 +40,7 @@ wrote data/back.wav: 813600 samples, 120.0 s at 6780 Hz
 Lane counts are seconds of sound throughout: the two clocks are printed and
 used, and counted by neither side.
 
-Needs `numpy` and `pillow`; `picky.py` also needs `scipy`.
+Needs `numpy` and `pillow`; `picky.py` and `sigdep.py` also need `scipy`.
 
 The program lives in `paper-sound/`, and so do the docs: a first-time guide
 (printing, scanning, calibration, testing, the scanner's whine) in
@@ -219,7 +219,7 @@ average and needs no choice about which end to trust.
 | `--dpi` | `600` | print resolution — and therefore the sample rate, since the printable height in pixels is it |
 | `--margin-mm` | `5` | paper the printer cannot reach, per edge |
 | `--pitch` | `38.7` | lane pitch in px, 1.64 mm at 600 dpi. Sets how many seconds a sheet holds: 120 on A4 at the defaults. Under 9 px the stroke has no room left to swing in, and printing refuses rather than laying the sound down inverted |
-| `--rows` | `1` | rows of paper per audio sample. At `2` the stroke moves half as far per row, a lane holds half a second, and a sheet holds half the audio: half the paper for **+2.1 dB** (measured on paper with this knob: the median of four scans of one sheet, 12.98-14.93 dB against 11.78 for the control on the same audio). The clocks carry the number themselves -- their period is printed in samples and comes out twice as long on paper -- so `read` is never told, and has no flag for it |
+| `--rows` | `1` | rows of paper per audio sample. At `2` the stroke moves half as far per row, a lane holds half a second, and a sheet holds half the audio: half the paper for **+2.1 dB** (measured on paper with this knob: the median of four scans of one sheet, 12.98-14.93 dB against 11.78 for the control on the same audio). The clocks carry the number themselves -- their period is printed in samples and comes out twice as long on paper -- so `read` needs no flag for `1` and `2`. A sheet at `3` or `4` is read with the same `--rows` given again |
 | `--start` | `0.0` | seconds to skip before the first sheet |
 
 The clocks are not optional any more: their own table above prices them at
@@ -259,7 +259,7 @@ that goes wrong, plus one real tuning knob.
 | `-o, --out` | `<first scan>_read.wav` | output wav |
 | `--pitch` | measured | force the lane pitch in px, if segmentation missed |
 | `--upside-down` | off | turn every scan 180° before reading — only for sheets that cannot say which way up they lay, see below |
-| `--rows` | measured off the clocks | rows of paper per audio sample. Exactly one sheet needs it: one printed with `--rows 2` whose clocks are damaged, because nothing else on a sheet carries the number. Thinning takes **both** clocks agreeing: reading one row as two costs the top half of the band (32.64 dB against 12.49) and the wav will not give it back, while reading two as one costs a `sox speed` and nothing else, so a lone clock buys the cheap mistake and names the flag |
+| `--rows` | measured off the clocks | rows of paper per audio sample. Two kinds of sheet need it: one printed with `--rows 3` or `4`, always, because the clocks tell only 1 and 2 apart unaided; and one printed with `--rows 2` whose clocks are damaged, because nothing else on a sheet carries the number. Thinning takes **both** clocks agreeing: reading one row as two costs the top half of the band (32.64 dB against 12.49) and the wav will not give it back, while reading two as one costs a `sox speed` and nothing else, so a lone clock buys the cheap mistake and names the flag |
 | `--sr` | measured | force samples per lane, if sheets differ in height |
 | `--aperture` | `8` px scaled by the sheet's pitch | px of lane the centroid looks at. **The one knob worth turning** — see below |
 | `--no-pilot` | clocks used | read the clock lanes as audio, giving up the retiming: 0.781 → 0.727 on one sheet, 0.939 → 0.842 on the other |

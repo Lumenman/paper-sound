@@ -39,7 +39,7 @@ selftest ok: 10 lanes at 600 Hz, round trip 0.9998, clock 0.800 -> 0.988, ...
 **What you need:** Python 3, `numpy`, `Pillow`. Nothing else: printing and
 reading get by with those two.
 
-Optional: `scipy`, only for `picky.py` (a third-party strip reader); `sox`, only
+Optional: `scipy`, only for `picky.py` (a third-party strip reader) and `sigdep.py`; `sox`, only
 for preparing audio before printing, and any sox will do, from PATH or your own
 copy (§3).
 

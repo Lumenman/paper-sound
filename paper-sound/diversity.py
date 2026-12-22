@@ -38,8 +38,9 @@ def db(r):
 
 def pair(scan, truth, lag=8):
     """-> (read, ref, rate): aligned, at the wav's rate, unit variance."""
-    song, sr, n = read_curves_page(load_ink(scan))
-    song, n, js, turned, rows = pilot_retime(song, sr, n)
+    timed = []
+    song, sr, n = read_curves_page(load_ink(scan), timed=timed)
+    song, n, js, turned, rows = pilot_retime(song, sr, n, timed=timed)
     sr = (sr // rows) * rows
     joins = np.arange(1, round(len(song) / (sr // rows))) * (sr // rows)
     song = declick(highpass(song, BASELINE), joins, DECLICK)

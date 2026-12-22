@@ -97,6 +97,7 @@ the scan on every read:
 | sample rate | the height of the ink in rows |
 | skew and drift | the ink block's own edge, then a fit over strips of rows |
 | rows per sample, orientation, ripple | the clocks |
+| which row of a lane each sample is on | the phase of both clocks; the lane's own ink only if a clock is missing |
 | exposure, density | not at all: the centroid is blind to them |
 
 So a different scanner changes the numbers the sheet reports, not the code that

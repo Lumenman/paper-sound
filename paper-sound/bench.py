@@ -122,9 +122,11 @@ def main(argv):
         ink = load_ink(path)
         if retouched(ink):
             print(f"{path}: NOTE: levels adjusted after scanning")
-        song, sr, n = read_curves_page(ink)
+        timed = []
+        song, sr, n = read_curves_page(ink, timed=timed)
         song, n, js, turned, rows = pilot_retime(song, sr, n,
-                                                 rows=given[0] if given else None)
+                                                 rows=given[0] if given else None,
+                                                 timed=timed)
         sr = (sr // rows) * rows     # a thinned lane's own rate; see thin()
         if turned:
             print(f"{path}: NOTE: scanned upside down; the read was turned")

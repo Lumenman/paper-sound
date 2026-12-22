@@ -124,6 +124,11 @@ PILOT_END = 20  # the last clock's cycle -- deliberately not PILOT. A sheet is
                 # otherwise symmetric under a 180 degree turn, so which rate
                 # reads back first is the one mark of which way up it lay.
                 # See pilot_retime().
+CLOCK_MISS = 0.02  # how far the two clocks may be, together, from the height of
+                # the lanes before their time is not used. The worst of 61
+                # scans here is at 0.0026
+BOW = 3         # rows the lanes' ends may bow across the page before the bow is
+                # followed. Sheets here are under 2.7 or over 7
 PILOT_AMP = 0.5 # a clock's excursion, as a fraction of the lane's full swing
 ROWS = (1, 2, 3, 4)  # rows per sample a sheet may carry -- see `print --rows`
 CLOCK_ROWS = (1, 2)  # the ones the clocks are asked to tell apart unaided. A
@@ -512,8 +517,14 @@ def trim_paper(ink, frac=0.02):
 
 
 def read_curves_page(ink, pitch=None, sr=None, narrow=None,
-                     sticky=STICKY, estimator=None):
+                     sticky=STICKY, estimator=None, timed=None):
     """Read a page of curves: the ink's centroid in each lane, per row.
+
+    `timed`, if given a list, puts every lane on the time the two clocks tell
+    (clock_rows) instead of between the ends of its own ink, and the list is
+    handed the ripple that took out. It stays empty when the sheet has no two
+    clocks to go by, and the lanes are then what they always were. Pass the
+    same list on to pilot_retime, or the ripple is taken off twice.
 
     `narrow` defaults to APERTURE scaled by the sheet's own pitch -- see the
     window rule where it is applied below. A number given here is taken as
@@ -602,6 +613,17 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     # Either way the silence goes in where the second belongs, and what is
     # returned is a count of SECONDS rather than of lanes read, so the clocks
     # at the ends are still where the retiming expects them.
+    clocked = None
+    if timed is not None and tracks[0] is not None and tracks[-1] is not None:
+        # The page row each lane starts on: the same crop, no aperture passes.
+        starts = [None if t is None else
+                  lane_centroid(ink, b[0], b[1], span, drift, 0, sticky,
+                                absolute=True)[0][0]
+                  for b, t in zip(lanes, tracks)]
+        clocked = clock_rows(tracks, starts, [b[1] for b in lanes], sr)
+    if clocked:
+        timed.append(clocked[1])
+
     song, holes = [], []
     for i, ((x0, _), t) in enumerate(zip(lanes, tracks)):
         for _ in range(int(round((x0 - lanes[i - 1][0]) / span)) - 1 if i else 0):
@@ -611,7 +633,8 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
             holes.append(len(song))
             song.append(np.zeros(sr))
         else:
-            song.append(resample(t, sr))
+            song.append(np.interp(clocked[0](i), np.arange(len(t)), t)
+                        if clocked else resample(t, sr))
     if holes:
         shown = ", ".join(str(h + 1) for h in holes[:8])
         print(f"second{'s' if len(holes) != 1 else ''} {shown}"
@@ -1227,6 +1250,117 @@ def pilot_timebase(lane, periods=1, rows=None):
     return j - j.mean(), per, rows       # a constant is a delay, not a ripple
 
 
+def clock_cycles(lane, k):
+    """-> (rows, cycles the clock has run at each, cycles a row).
+
+    pilot_timebase's demodulation with the absolute phase kept, and counted in
+    the lane's own rows. The cycle at each end is where the boxcar leans on
+    padding, and past the ink there is nothing to measure: both are the straight
+    line, carried on from the last good row.
+    """
+    n, m = len(lane), max(2, int(round(len(lane) / k)))
+    t = np.arange(n)
+    x = lane - np.polyval(np.polyfit(t, lane, 1), t)
+    z = x * np.exp(-2j * np.pi * k * t / n)
+    z = box1d(z.real, m, 0) + 1j * box1d(z.imag, m, 0)
+    # +1/4: demodulated, a sine sits a quarter cycle behind a cosine
+    c = k * t / n + np.unwrap(np.angle(z)) / (2 * np.pi) + 0.25
+    t, c = t[m:-m], c[m:-m]
+    slope = np.polyfit(t, c, 1)[0]
+    rows = np.arange(-n // 20, n + n // 20)
+    return rows, (np.interp(rows, t, c) + slope * (np.minimum(rows - t[0], 0)
+                                                  + np.maximum(rows - t[-1], 0))), slope
+
+
+def fit_edge(x, v, deg):
+    """A curve through one end of every lane, blind to the lanes torn there.
+
+    Started from the median slope over all pairs, not from least squares: the
+    clocks are the outermost lanes, and a torn one there tips a fitted line by
+    enough to lose a whole cycle.
+    """
+    a, b = np.triu_indices(len(v), 1)
+    slope = np.median((v[b] - v[a]) / (x[b] - x[a]))
+    fit = slope * x + np.median(v - slope * x)
+    for _ in range(8):
+        off = np.abs(v - fit)
+        keep = off <= max(3 * np.median(off), 1.0)
+        fit = np.polyval(np.polyfit(x[keep], v[keep], deg), x)
+    return fit
+
+
+def clock_rows(tracks, starts, x, sr):
+    """Which rows of each lane hold its samples, by the two clocks alone.
+
+    -> (a function: lane number -> sr rows, counted from the lane's own first;
+    the ripple taken out, in samples rms), or None if the ends are not two
+    clocks that agree on how tall the sheet is.
+
+    resample() stretches each lane between the ends of its OWN ink, so a lane
+    whose first strokes did not print is stretched to cover them, and a clock
+    read that way has lost cycles: 210 on a sheet printed with 212. The clocks
+    say where a sample is without asking the ink. Each one's phase gives the
+    row of every sample at its own edge of the page, and a lane in between sits
+    in between. 61 scans: +1.2 dB in the median, LAB 33.
+
+    `starts` is the page row each track begins on, `x` where its lane lies.
+    """
+    for m in (None, *(r for r in ROWS if r not in CLOCK_ROWS)):
+        bins = [pilot_bin(tracks[e], rows=m) if tracks[e] is not None else None
+                for e in (0, -1)]
+        if all(bins):
+            break
+    else:
+        return None
+    live = np.array([i for i, t in enumerate(tracks) if t is not None])
+    at = (np.asarray(x, float) - x[0]) / (x[-1] - x[0])
+    first = np.array([starts[i] for i in live], float)
+    last = first + [len(tracks[i]) for i in live]
+    top, bottom = fit_edge(at[live], first, 1), fit_edge(at[live], last, 1)
+
+    # The lane was drawn with a whole number of cycles, and which number is
+    # settled by both clocks at once: 339.57 rounds to 340 on its own, beside a
+    # 212.33 it can only be 339.
+    got = [clock_cycles(tracks[e], b[0]) for e, b in zip((0, -1), bins)]
+    said = [g[2] * (bottom[e] - top[e]) for g, e in zip(got, (0, -1))]
+    def miss(pair):
+        a, b = np.log(pair[0] / said[0]), np.log(pair[1] / said[1])
+        return abs(a - b) + max(abs(a), abs(b))
+    whole = min(((a, b) for a in (int(said[0]), int(said[0]) + 1)
+                 for b in (int(said[1]), int(said[1]) + 1) if a and b), key=miss)
+    if miss(whole) > CLOCK_MISS:
+        print("the two clocks do not agree on how tall the sheet is, so every "
+              "lane is timed by its own ink instead")
+        return None
+
+    # A lane's first sample is on its first row and its last is a row short of
+    # the full turn; upside down it is the other way about.
+    turned, _ = clock_order([b[1] for b in bins], "read")
+    g = (np.arange(sr) + turned) / sr
+    ends, ripple = [], []
+    for e, (rows, cycles, _), n in zip((0, -1), got, whole):
+        rows = rows + starts[e]
+        zero = round(float(np.interp(top[e], rows, cycles)))
+        # Never backwards: a blot on a clock may stall time, not reverse it.
+        ends.append(np.interp(zero + g * n, np.maximum.accumulate(cycles), rows))
+        ripple.append(ends[-1] - np.polyval(np.polyfit(g, ends[-1], 1), g))
+
+    # Two clocks make a straight line and some printers do not draw one: the
+    # ends of the lanes bow by 7 to 8 rows across the page on one laser here.
+    # On every other sheet the bow is under 3, and there following it is noise.
+    bow = []
+    for v, line in ((first, [e[0] for e in ends]),
+                    (last, [e[-1] for e in ends])):
+        b = fit_edge(at[live], v - (line[0] + (line[1] - line[0]) * at[live]), 2)
+        bow.append(np.interp(at, at[live], b - (b[0] + (b[-1] - b[0]) * at[live])))
+    bow = np.array(bow) * (np.abs(bow).max() > BOW)
+
+    def rows_of(i):
+        return ((1 - at[i]) * ends[0] + at[i] * ends[1]
+                + (1 - g) * bow[0][i] + g * bow[1][i] - starts[i])
+    return rows_of, float(np.mean(ripple, axis=0).std())
+
+
 def retime(song, sr, j, j_end=None):
     """Resample every lane off the clock the sheet came with.
 
@@ -1327,8 +1461,13 @@ def clock_order(rates, verb):
     return False, None
 
 
-def pilot_retime(song, sr, n, pilot=True, rows=None):
+def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
     """Retime a read off its clock lanes and cut them off the ends.
+
+    `timed` is the list read_curves_page was given: not empty, the lanes are on
+    the clocks' time already and only the turn, the speed and the cut are left.
+    What pilot_timebase still finds on such a sheet is its own error at the ends
+    of a lane, up to 0.3 samples on one that never left the computer.
 
     -> (song, lanes, per-clock timebases, turned, rows per sample). `rows`
     overrides what the clocks say about the sheet's speed, and is the only way
@@ -1413,7 +1552,8 @@ def pilot_retime(song, sr, n, pilot=True, rows=None):
               f"a hole in the middle is, so the read would be a second short "
               f"and everything after it a second early. Cut the sheet with "
               f"cut_lanes.py and look at the other end")
-    song = retime(song, sr, js[0], js[1] if len(js) > 1 else None)
+    if not timed:
+        song = retime(song, sr, js[0], js[1] if len(js) > 1 else None)
     # Cut a clock off each end that carried one, which is not always the head:
     # a sheet whose left clock is damaged, or whose grid overran on the left,
     # reads its clock at the far end -- 04.png here finds one clock and four
@@ -1476,10 +1616,12 @@ def do_read(args):
         note = retouched(ink)
         if note:
             print(f"{path}: {note}")
+        timed = []
         raw, sr, n0 = read_curves_page(ink, args.pitch, args.sr,
-                                       narrow=args.aperture)
+                                       narrow=args.aperture,
+                                       timed=timed if args.pilot else None)
         song, n, js, turned, nrows = pilot_retime(raw, sr, n0, args.pilot,
-                                                  args.rows)
+                                                  args.rows, timed)
         if turned:
             print(f"{path}: the clocks read back in the wrong order -- the "
                   f"sheet went on the glass upside down; the read has been "
@@ -1494,12 +1636,12 @@ def do_read(args):
             print(f"{path}: no clock lanes found -- printed without them, or "
                   f"the lane grid is miscounted. Reading untimed")
         if js:
-            j = np.mean(js, axis=0)
+            ripple = timed[0] if timed else np.mean(js, axis=0).std()
             # rms, not peak to peak: the estimate has a thin tail of outliers
             # and a peak figure is all tail. On a sheet that never left the
             # computer this reads 0.08 samples rms against 1.47 on a real scan.
             print(f"{path}: {len(js)} clock lane{'s' if len(js) != 1 else ''} found, "
-                  f"carriage ripple {j.std():.2f} samples rms")
+                  f"carriage ripple {ripple:.2f} samples rms")
             if len(js) == 1:
                 # A sheet has two, so look a few lanes in from each end before
                 # blaming damage. A clock short of the edge is the segmentation
@@ -1757,6 +1899,44 @@ def selftest():
     assert len(js_u) == 2 and n_u == 8, f"turned read kept {n_u} lanes, {len(js_u)} clocks"
     ru = np.corrcoef(highpass(fixed, 31), highpass(want, 31))[0, 1]
     assert ru > 0.95, f"turned read scores {ru:.4f}"
+    # The same rippled sheet with the first strokes of the left clock and of one
+    # lane torn off, either way up. Timed by its own ink a torn lane is
+    # stretched over the gap; timed by the clocks it only loses the strokes. Ten
+    # rows of 600; the worst sheet here lost 82 of 6815.
+    torn, cols = trim_paper(warped).copy(), find_tracks(trim_paper(warped))
+    for a, b in (cols[0], cols[4]):
+        torn[:10, a:b] = 0
+    # And one whose lanes bow by 8 rows across the page, as one laser draws it.
+    # The printer bows it, the scanner ripples what it is given.
+    lit = np.flatnonzero(page.sum(0))
+    x = np.interp(np.arange(page.shape[1]), [lit[0], lit[-1]], [-1, 1])
+    down = np.round(8 * (1 - x * x)).astype(int)
+    bowed = page[np.clip(np.arange(h)[:, None] - down, 0, h - 1), np.arange(len(x))]
+    bowed = bowed[i] * (1 - f) + bowed[i + 1] * f
+    # Compared at no lag, so that a sheet timed a row out is caught: align()
+    # would forgive it. Only the bow gets it, being a delay by nature. By their
+    # own ink the torn pair read 0.980, and the bow unfollowed reads 0.79.
+    for what, sheet, floor in (
+            ("rippled", warped, 0.982), ("turned", warped[::-1, ::-1], 0.982),
+            ("torn", torn, 0.982), ("torn, turned", torn[::-1, ::-1], 0.982),
+            ("bowed", bowed, 0.9)):
+        timed = []
+        with contextlib.redirect_stdout(_io.StringIO()):
+            raw = read_curves_page(sheet, sr=rate, timed=timed)
+            raw = highpass(pilot_retime(*raw, timed=timed)[0], 31)
+        ref = highpass(want, 31)
+        rt = (align(raw, ref)[0] if what == "bowed"
+              else np.corrcoef(raw, ref)[0, 1])
+        assert timed and rt > floor, (
+            f"a {what} sheet timed by its clocks reads {rt:.4f}, want {floor}; "
+            f"clocks used: {bool(timed)}")
+    # No clocks, nothing to go by: the read is what it always was, and says so
+    # by leaving the list empty.
+    timed = []
+    plain = read_curves_page(ink, timed=timed)[0]
+    assert not timed and np.array_equal(plain, read_curves_page(ink)[0]), (
+        "a sheet without clocks was timed by them")
+
     # One clock found, and not at the head -- a damaged left clock, or a grid
     # that overran on the left. The end that carried it is the end to cut.
     lame = got.copy()

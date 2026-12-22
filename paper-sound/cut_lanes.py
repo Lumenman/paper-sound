@@ -53,9 +53,9 @@ import os
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
-from paper_sound import (APERTURE, DPI, PILOT, PILOT_END, PITCH, STICKY,
-                         STROKE, clock_order, lane_centroid, lane_drift,
-                         lay_out, pilot_bin, pilot_lane, render_page,
+from paper_sound import (APERTURE, CLOCK_ROWS, DPI, PILOT, PILOT_END, PITCH,
+                         ROWS, STICKY, STROKE, clock_order, lane_centroid,
+                         lane_drift, lay_out, pilot_bin, pilot_lane, render_page,
                          trim_paper)
 from read_tracks import cut_off, find_tracks, ink_rows, load_ink, mend_png, odd_lane
 
@@ -174,8 +174,8 @@ def strip_dpi(path):
     return tuple(float(v) for v in d) if d else (DPI, DPI)
 
 
-def clock_at(ink, x0, x1, span, drift=0.0):
-    """The printed rate of the clock in this lane, or None if it is not one.
+def clock_trace(ink, x0, x1, span, drift=0.0):
+    """An end lane's trace for pilot_bin, or None if it could not be read.
 
     Read through lane_centroid, not through a lane-wide centroid of the crop.
     The cheap one is enough on a sheet straight out of render_page and is not
@@ -187,17 +187,19 @@ def clock_at(ink, x0, x1, span, drift=0.0):
     # lane smears its stroke across more px of a row, and a clock read through
     # a window meant for 38.7 px is the one measurement whose failure turns a
     # sheet round.
-    pos = lane_centroid(ink, x0, x1, span, drift, APERTURE * span / PITCH,
-                        STICKY)
-    got = pilot_bin(pos) if pos is not None else None
-    return got and got[1:]
+    return lane_centroid(ink, x0, x1, span, drift, APERTURE * span / PITCH,
+                         STICKY)
 
 
-def clocks(ink, lanes):
+def clocks(ink, lanes, rows=None):
     """The printed rates of the two end lanes, and the rows a sample got.
 
     -> ([rate or None, rate or None], [rows or None, rows or None]).
 
+    `rows` is taken as said, as in pilot_bin. Unsaid, 3 and 4 are tried only
+    when an end does not answer at 1 or 2, and only believed from both ends:
+    a three-row sheet has one clock that passes for two rows, and the strips
+    were called half a second on its word.
 
     A sheet is symmetric under a 180 degree turn in every respect but one: its
     two clocks are printed at different rates, PILOT on the left and PILOT_END
@@ -219,7 +221,14 @@ def clocks(ink, lanes):
     # own), which is the right price for the one measurement whose failure is
     # catastrophic.
     drift = lane_drift(ink, lanes, span, APERTURE * span / PITCH, STICKY)
-    got = [clock_at(ink, *lanes[k], span, drift) for k in (0, -1)]
+    ends = [clock_trace(ink, *lanes[k], span, drift) for k in (0, -1)]
+    def ask(m):
+        got = [None if pos is None else pilot_bin(pos, rows=m) for pos in ends]
+        return [g and g[1:] for g in got]
+    got = ask(rows)
+    if rows is None and None in got:
+        got = next((g for g in (ask(m) for m in ROWS if m not in CLOCK_ROWS)
+                    if None not in g), got)
     return ([g and g[0] for g in got], [g and g[1] for g in got])
 
 
@@ -251,7 +260,7 @@ def traces(ink, lanes, narrow):
 
 
 def cut(path, outdir, pitch=None, bleed=BLEED, turn=None, negative=NEGATIVE,
-        aperture=None, fmt=FORMAT, first=1, wrote=None):
+        aperture=None, fmt=FORMAT, first=1, wrote=None, rows=None):
     """Write one TIFF per lane of `path`; returns how many SECONDS it held.
 
     Seconds rather than files, because a lane the segmentation never found is
@@ -264,7 +273,7 @@ def cut(path, outdir, pitch=None, bleed=BLEED, turn=None, negative=NEGATIVE,
     stroke; 0 leaves the crop alone, and None scales APERTURE_MASK by the
     sheet's own pitch the way the reader's window does -- mask a 77.4 px lane
     at the 38.7 px figure and the mask cuts into the stroke it was meant to
-    keep.
+    keep. `rows` is the sheet's rows per sample, when the clocks cannot say.
     """
     ink = load_ink(path)
     said = cut_off(ink)         # before the trim: after it every page touches its border
@@ -291,12 +300,14 @@ def cut(path, outdir, pitch=None, bleed=BLEED, turn=None, negative=NEGATIVE,
     # its own clocks came out 600 and said half a second. The flag is for a
     # sheet whose clocks cannot say which way up it lay; it is not a statement
     # that the sheet has no clocks.
-    ends, rows_said = clocks(ink, lanes) if PILOT else ([None] * 2, [None] * 2)
+    ends, rows_said = (clocks(ink, lanes, rows) if PILOT
+                       else ([None] * 2, [None] * 2))
     # One clock is enough to round by: a damaged clock says nothing, which is
     # not the same as saying otherwise. Only two clocks that disagree leave
     # the speed unread -- and one that says 2 alone costs a row of picture.
     said_rows = {r for r in rows_said if r}
-    speed = said_rows.pop() if len(said_rows) == 1 else None
+    speed = rows or (max(said_rows) if len(said_rows) == 1 else None)
+    most = rows or max(said_rows, default=1)
     if turn is None:
         # The rule itself is paper_sound's, called rather than copied: this
         # reader turns the IMAGE where that one turns the AUDIO, and the two
@@ -326,17 +337,20 @@ def cut(path, outdir, pitch=None, bleed=BLEED, turn=None, negative=NEGATIVE,
             print(f"{path}: no clock lanes found -- printed without them, or "
                   f"the lane grid is miscounted. Cutting untimed, and this "
                   f"sheet cannot say which way up it lay")
-    if 2 in rows_said:
-        # The strips are pictures of ROWS, and this sheet put two rows in
-        # every sample, so a strip is half a second and not a second. Said
+    if most > 1:
+        # The strips are pictures of ROWS, and this sheet put several rows in
+        # every sample, so a strip is a part of a second and not a second. Said
         # rather than fixed: thinning the picture would break the one thing
         # a strip promises, that a row of it is a row of the paper. Read a
         # sheet like this with paper_sound, which divides by what the same
-        # clocks say; a reader that takes a strip for a second plays it at
-        # half speed and has nothing to warn it.
-        print(f"{path}: the clocks say two rows to the sample -- a strip "
-              f"here is HALF a second, and its rows are the paper's rows. "
-              f"paper_sound reads this sheet at the right speed; anything "
+        # clocks say; a reader that takes a strip for a second plays it too
+        # slowly and has nothing to warn it.
+        count = {2: "two", 3: "three", 4: "four"}[most]
+        print(f"{path}: {'--rows says' if rows else 'the clocks say'} {count} "
+              f"rows to the sample -- a strip here is 1/{most} of a second, "
+              f"and its rows are the paper's rows. "
+              f"paper_sound reads this sheet at the right speed"
+              f"{f' given --rows {most}' if most > 2 else ''}; anything "
               f"that takes a strip for a second will not")
     if turn:
         # Segmented again rather than mirrored, and it is worth the second
@@ -490,6 +504,9 @@ def main(argv=None):
                         "degrees before cutting. Sheets whose two clocks differ "
                         "are turned on their own; this is for one printed "
                         "without clocks, or before the clocks differed")
+    p.add_argument("--rows", type=int, choices=ROWS,
+                   help="rows per audio sample, when the clocks cannot say "
+                        "(default: measured off them)")
     p.add_argument("--format", choices=("tif", "png"), default=FORMAT,
                    help=f"container for the strips (default {FORMAT}); the "
                         f"pixels are the same either way")
@@ -528,7 +545,7 @@ def main(argv=None):
         try:
             cut_n = cut(path, outdir, args.pitch, args.bleed,
                         True if args.upside_down else None, args.negative,
-                        args.aperture, args.format, n, wrote)
+                        args.aperture, args.format, n, wrote, args.rows)
         except ValueError as e:
             # What read_curves_page does with the same sheet: a page with no
             # ink on it, or none that can be centred, is a thing to say rather
@@ -710,6 +727,27 @@ def selftest():
             assert im.size[1] % 2 == 0, (
                 f"one clock saying two rows a sample cut strips of "
                 f"{im.size[1]} rows, which is half a sample short")
+
+        # Three rows a sample: one of its clocks passes for a two-row one when
+        # asked at 1 or 2, and the strips were called half a second.
+        tall = sr + 2
+        whole3 = np.concatenate([pilot_lane(tall, 3 * PILOT), 0.5 * np.sin(
+            2 * np.pi * 5 * np.arange(n * tall) / tall),
+            pilot_lane(tall, 3 * PILOT_END)])
+        e3, _ = lay_out(whole3, tall, n + 2, pitch, 0.0)
+        Image.fromarray(255 - np.round(render_page(e3, pitch, w2) * 255)
+                        .astype(np.uint8)).save(os.path.join(tmp, "three.png"),
+                                                dpi=(DPI, DPI))
+        out3r = os.path.join(tmp, "three")
+        os.makedirs(out3r, exist_ok=True)
+        for asked in (None, 3):
+            said = _io.StringIO()
+            with contextlib.redirect_stdout(said):
+                cut(os.path.join(tmp, "three.png"), out3r, rows=asked)
+            for line in ("three rows to the sample", "holds 1/3 of a second"):
+                assert line in said.getvalue(), (
+                    f"a --rows 3 sheet cut with rows={asked}: no {line!r} in "
+                    f"{said.getvalue().strip()!r}")
 
         # The claim this file makes about its two containers, actually made.
         # It was printed for a long time on the strength of nobody having

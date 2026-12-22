@@ -256,7 +256,7 @@ that goes wrong, plus one real tuning knob.
 | option | default | what it does |
 |---|---|---|
 | `scans` | | one or more sheets, in playing order |
-| `-o, --out` | `<first scan>.wav` | output wav |
+| `-o, --out` | `<first scan>_read.wav` | output wav |
 | `--pitch` | measured | force the lane pitch in px, if segmentation missed |
 | `--upside-down` | off | turn every scan 180° before reading — only for sheets that cannot say which way up they lay, see below |
 | `--rows` | measured off the clocks | rows of paper per audio sample. Exactly one sheet needs it: one printed with `--rows 2` whose clocks are damaged, because nothing else on a sheet carries the number. Thinning takes **both** clocks agreeing: reading one row as two costs the top half of the band (32.64 dB against 12.49) and the wav will not give it back, while reading two as one costs a `sox speed` and nothing else, so a lone clock buys the cheap mistake and names the flag |

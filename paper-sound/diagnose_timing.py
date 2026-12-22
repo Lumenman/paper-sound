@@ -2,7 +2,8 @@
 """Compare clock corrections on exactly the same pixels of real scans.
 
 Usage: python diagnose_timing.py SCAN... TRUTH.wav [ROWS]
-The optional ROWS is needed for sheets printed with three or four rows a sample.
+One row and two are read off the clocks. ROWS is needed for a sheet printed with
+three or four rows a sample, or with two and damaged clocks.
 """
 import sys
 
@@ -21,7 +22,7 @@ def db(r):
 def main(paths):
     if len(paths) < 2:
         raise SystemExit("usage: diagnose_timing.py SCAN... TRUTH.wav [ROWS]")
-    rows_arg = 1
+    rows_arg = None
     if paths[-1].isdigit():
         rows_arg = int(paths.pop())
     *scans, truth = paths

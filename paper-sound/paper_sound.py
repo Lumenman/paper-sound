@@ -133,7 +133,7 @@ CLOCK_ROWS = (1, 2)  # the ones the clocks are asked to tell apart unaided. A
                 # -- the new laser here does that -- reads its 64 as 61.7,
                 # nearer 60: a two-row sheet would come back as three. So 3
                 # and 4 are printed and read with --rows said out loud.
-DEC_TAPS = 16   # half-length of the windowed sinc to_rate() and thin() share,
+DEC_TAPS = 16   # half-length of the windowed sinc thin() filters with,
                 # in CYCLES of its own cutoff -- lowpass() turns that into
                 # samples, because a kernel is only as good as the number of
                 # cycles it holds. 8 and 32 measure the same (24.1 dB against
@@ -156,7 +156,11 @@ PAPER = {           # sheet sizes, mm -- one unit for everything physical here
 def read_wav(path):
     if not os.path.exists(path):
         raise SystemExit(f"{path}: no such file")
-    with wave.open(path, "rb") as w:
+    try:
+        w = wave.open(path, "rb")
+    except (wave.Error, EOFError) as e:      # float wavs land here, not below
+        raise ValueError(f"{path}: expected 16-bit PCM wav ({str(e) or 'empty file'})")
+    with w:
         if w.getsampwidth() != 2:
             raise ValueError("expected 16-bit PCM")
         x = np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float64)
@@ -752,7 +756,7 @@ def lowpass(x, ratio, cycles=DEC_TAPS):
     The output is as long as the INPUT, which "same" does not promise: numpy
     returns max(len(x), len(h)) under that name, so a clip shorter than the
     kernel came back longer than it went in -- 20 samples filtered at half
-    Nyquist came back as 65 -- and to_rate below, which reads the length after
+    Nyquist came back as 65 -- and to_rate, which then read the length after
     filtering to lay out the new grid, then stretched a clip of 20 samples
     across 65 samples of time. The whole convolution is taken instead and the
     input's own length cut out of the middle of it, which is what "same" does
@@ -764,22 +768,24 @@ def lowpass(x, ratio, cycles=DEC_TAPS):
 
 
 def to_rate(signal, sr, rate):
-    """Resample, windowed-sinc first when thinning.
+    """Resample by cutting or padding the spectrum: flat to the new Nyquist.
 
-    The sheet's Nyquist is half its height in rows, and anything above it
-    folds down into the audio rather than being lost quietly. The same kernel
-    thin() uses -- a box here used to cost 11.5 dB of a digital sheet against
-    the sinc's 3, all of it passband droop.
+    Anything above the sheet's Nyquist would fold down into the audio, so it
+    has to go before the samples do. Nothing below it may be touched: this
+    used to end in np.interp, which dulls the top of the band, and a scorer's
+    reference dulled like that resembles the blurred paper it is judging. It
+    flattered every scan whose rate was not the wav's by 0.85 to 1.9 dB, and
+    not all of them alike (LAB 32).
+
+    The FFT takes the clip for a loop, so a jump from its last sample to its
+    first rings for a few samples at either end; align() cuts those off.
     """
     if rate == sr:
         return signal
     n = int(round(len(signal) * rate / sr))
     if n < 2:
         return np.asarray(signal)[:n]
-    if rate < sr:
-        signal = lowpass(signal, rate / sr)
-    return np.interp(np.linspace(0, len(signal) - 1, n),
-                     np.arange(len(signal)), signal)
+    return np.fft.irfft(np.fft.rfft(signal)[:n // 2 + 1], n) * n / len(signal)
 
 
 def align(a, b, lag=8, steps=32):
@@ -794,19 +800,22 @@ def align(a, b, lag=8, steps=32):
     a sample off its wav, a constant 70 us nobody hears, and at rows 1 that
     half sample cost up to 2.4 dB of r and most of the spread between scans of
     one sheet (LAB 29.9). The shift is exact (a phase ramp across the FFT);
-    its wrap-around lands in the `lag` margin that is cut off anyway.
+    its wrap-around lands in the `lag` margin that is cut off anyway. Padded to
+    a power of two, because a read's own length can be nearly prime and 32
+    transforms of it took 8 s of a 10 s score.
     """
     n = min(len(a), len(b)) - 2 * lag
     b = b[lag:lag + n]
     rs = [np.corrcoef(a[lag + d:lag + d + n], b)[0, 1]
           for d in range(-lag, lag + 1)]
     d = int(np.argmax(rs)) - lag
-    spec, f = np.fft.rfft(a), np.fft.rfftfreq(len(a))
+    size = 1 << (len(a) - 1).bit_length()
+    spec, f = np.fft.rfft(a, size), np.fft.rfftfreq(size)
     best, out = max(rs), a[lag + d:lag + d + n]
     for frac in np.arange(-steps // 2, steps // 2 + 1) / steps:
         if frac:
             x = np.fft.irfft(spec * np.exp(2j * np.pi * f * (d + frac)),
-                             len(a))[lag:lag + n]
+                             size)[lag:lag + n]
             r = np.corrcoef(x, b)[0, 1]
             if r > best:
                 best, out = r, x
@@ -952,37 +961,29 @@ def do_print(args):
     sheet_w, sheet_h = mm_px(paper_w, args.dpi), mm_px(paper_h, args.dpi)
     signal = to_rate(signal, sr, rate)[int(args.start * rate):]
     if rows > 1:
-        # Stretched here rather than by asking to_rate for `rate * rows`: its
-        # grid runs endpoint to endpoint, which is a rate of (2n-1)/(n-1) and
-        # not 2, and half a row of drift across a sheet is not something the
-        # reader's exact decimation can put back. This grid puts every original
-        # sample ON a row, so taking every `rows`-th row returns it untouched.
+        # A straight line between samples, not to_rate's sinc: that was printed
+        # and scanned, and is neutral on paper (LAB 31.10). Every original
+        # sample lands ON a row, so taking every `rows`-th returns it untouched.
         signal = np.interp(np.arange(len(signal) * rows) / rows,
                            np.arange(len(signal)), signal)
     if per_sheet < 1 or not len(signal):
         raise SystemExit("nothing to print")
 
     if sr != rate:
-        # The kernel is as long as the ratio needs (lowpass), so this is no
-        # longer the box that cost a couple of dB: 44.1 kHz down to 6780 comes
-        # out flat to 0.2 dB against a 513-tap resample, and 0.8 dB down at the
-        # very top. Said anyway, because nothing in prep*.bat meets it -- they
-        # hand over `rate -v 6780` already -- and a resample the reader cannot
-        # see is worth one line on the way past.
+        # Flat to the top of the band (to_rate). Said anyway, because nothing
+        # in prep*.bat meets it -- they hand over `rate -v 6780` already -- and
+        # a resample the reader cannot see is worth one line on the way past.
         #
         # The sheet's AUDIO rate is `rate`, whatever --rows says: a lane is
         # `rate` rows either way, and at two rows a sample it holds half a
         # second of `rate` Hz rather than a whole second of twice it -- which
         # is what do_read says back about the same sheet, and what cut_lanes
         # names against the ROW rate a strip reader needs. This line used to
-        # name `rate * rows` throughout: the wrong Hz, a tap count for a
-        # resample that never ran, and a sox command that handed the next run
-        # a file to resample again. What is resampled here is audio, so what
+        # name `rate * rows` throughout: the wrong Hz, and a sox command
+        # that handed the next run a file to resample again. What is resampled here is audio, so what
         # is named here is the audio rate.
-        taps = (f" through a {2 * int(np.ceil(DEC_TAPS * sr / rate)) + 1}-tap "
-                f"sinc" if rate < sr else "")
         print(f"  NOTE: {args.audio} is {sr} Hz and this sheet holds {rate}; "
-              f"resampled here{taps}. "
+              f"resampled here. "
               f"`sox in.wav -r {rate} out.wav rate -v {rate}` "
               f"is the same job done by a resampler")
     lanes_wanted = int(np.ceil(len(signal) / rate))
@@ -1259,8 +1260,7 @@ def thin(song, sr, rows):
     the sheet's band and the top half is nothing but scan, and dropping every
     other row without filtering folds all of that straight down into the audio
     -- which is exactly the noise the format just paid half a sheet to get
-    away from. The same windowed sinc to_rate() uses when a wav sits above
-    the sheet's rate.
+    away from.
 
     Filtered across the whole read and sliced per lane afterwards, so a lane
     holds a whole number of samples whatever rate the scan came back at. The
@@ -1550,7 +1550,9 @@ def do_read(args):
     joins = lane_joins(songs)
     song = declick(highpass(despeckle(song, args.despeckle), BASELINE),
                    joins, DECLICK)
-    out = args.out or args.scans[0].rsplit(".", 1)[0] + ".wav"
+    # Not <scan>.wav: `print song.wav` writes song.png, and reading that back
+    # without -o used to write over the recording it was printed from.
+    out = args.out or args.scans[0].rsplit(".", 1)[0] + "_read.wav"
     write_wav(out, song, rate)
     print(f"wrote {out}: {len(song)} samples, {len(song) / rate:.1f} s at {rate} Hz")
 
@@ -1585,6 +1587,12 @@ def selftest():
     high = to_rate(np.sin(2 * np.pi * 2000 * t), 4800, 600)
     assert np.abs(high).max() < 0.3, (
         f"2 kHz folded into a 600 Hz sheet at {np.abs(high).max():.2f}")
+
+    # And nothing under the new Nyquist may be dulled on the way: a reference
+    # that loses its top looks like paper and scores the paper up.
+    top = to_rate(np.sin(2 * np.pi * 2000 * t), 4800, 4650)[100:-100]
+    assert abs(np.sqrt(2) * top.std() - 1) < 0.01, (
+        f"2 kHz came through 4800 -> 4650 Hz at {np.sqrt(2) * top.std():.2f}")
 
     # The scorer's lag, whole and fractional and either way round: a read late
     # by 2.44 samples must score as the read it is, not as half a sample of
@@ -1807,8 +1815,7 @@ def selftest():
         with contextlib.redirect_stdout(said):
             do_print(args)
         for line in (f"is {off} Hz and this sheet holds {rate};",
-                     f"-r {rate} out.wav rate -v {rate}`",
-                     f"{2 * int(np.ceil(DEC_TAPS * off / rate)) + 1}-tap sinc"):
+                     f"-r {rate} out.wav rate -v {rate}`"):
             assert line in said.getvalue(), (
                 f"the resample note does not say {line!r}: "
                 f"{said.getvalue().strip()!r}")
@@ -1961,7 +1968,9 @@ def selftest():
                          highpass(sig[:m], 31))[0, 1]
         assert rr > 0.95, (
             f"{shear * rate:.0f} px of shear read back at only {rr:.4f}")
-        assert "Rescan" not in said.getvalue(), (
+        # Not "Rescan" alone: this page is trimmed to its ink, so it touches its
+        # own border and cut_off() rightly says so, in the same word.
+        assert "Rescan it straighter" not in said.getvalue(), (
             f"{shear * rate:.0f} px of shear, read whole and called crooked: "
             f"{said.getvalue().strip()!r}")
 
@@ -2190,7 +2199,7 @@ def main():
 
     rd = sub.add_parser("read", help="a scan -> audio")
     rd.add_argument("scans", nargs="+", help="scanned sheets, in playing order")
-    rd.add_argument("-o", "--out", help="output WAV (default: <first scan>.wav)")
+    rd.add_argument("-o", "--out", help="output WAV (default: <first scan>_read.wav)")
     rd.add_argument("--pitch", type=float, help="lane pitch in px (default: measured)")
     rd.add_argument("--upside-down", action="store_true",
                     help="the sheet was scanned the wrong way round: turn every "

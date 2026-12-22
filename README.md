@@ -370,7 +370,7 @@ three of the throws the clocks' ripple was noted, and it tracks the damage: 1.3,
   ink block at about 3, so what is needed there is a bigger scanner and not a
   different algorithm. The same edge measurement AIMS the drift estimate's
   first pass, with a fit per strip of rows on top; on paper that is worth
-  -0.04 to +0.1 dB on four sheets and +1.3 dB on the most bent one here, and what it is really for is the sheet at 40 px of shear, which
+  -0.04 to +0.1 dB on seven scans and +1.3 dB on `sheetD_scan3`, and what it is really for is the sheet at 40 px of shear, which
   read back at 0.27 before it and 1.0000 after.
 - **The two clocks disagree by a slope**, as above. Riding the line between them
   handles it; what is left is the shared wiggle.

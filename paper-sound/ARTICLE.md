@@ -3,12 +3,16 @@
 paper-sound prints audio onto an ordinary sheet of paper with an ordinary
 office printer, and gets it back with an ordinary flatbed scanner. An A4 sheet
 at 600 dpi holds two minutes at 6780 Hz. This is the story of how it got there,
-told mostly through the things that didn't work. The full lab journal, 27
+told mostly through the things that didn't work. The full lab journal, 34
 entries with every number, is `LAB.ru.md` (in Russian); this is the English
 digest.
 
 Every number below uses one metric: the correlation `r` between what was
-printed and what came back, expressed as `dB = 10·log10(r² / (1 − r²))`.
+printed and what came back, expressed as `dB = 10·log10(r² / (1 − r²))`. Numbers
+that say where the format stands today were re-measured in December 2026.
+Numbers inside a story are what the bench said at the time, and until December
+it flattered paper by 0.85 to 1.9 dB: it dulled the reference a little while
+resampling it, which made it look more like a blurred print.
 
 ## The format in one paragraph
 
@@ -72,7 +76,7 @@ the code fixed the case that never happens and charged every late read's
 misalignment to the paper's noise.
 
 On digital sheets the best lag is exactly 0, which is why this survived. When
-it was fixed:
+it was fixed (August's numbers):
 
 | read | before | after | lag |
 |---|---|---|---|
@@ -89,17 +93,22 @@ difference between two sheets measured with one scan each means nothing below
 about 2 dB. Since then, anything that matters is scanned three times and the
 medians are compared (`bench.py --same`).
 
+Most of that spread was the bench again. It aligned to whole samples only, and
+half a sample left over costs up to 2.4 dB. Aligned to a fraction of a sample,
+scans of one sheet differ by 0.6 dB at the median and 1.7 at most.
+
 ## Paper area: rows beat nothing, width beats rows
 
 Doubling the rows per sample (`--rows 2`) halves how far the stroke has to
-travel from one row to the next. On paper it bought **+1.9 dB**, later
-confirmed at **+2.1 dB** over four scans, for half the sheet. Halving the lane
-width cost **−4.0 dB**. The format sits just above the knee of that curve:
+travel from one row to the next. On paper it buys **+1.8 to +3.0 dB**
+on three printers, for half the sheet. Halving the lane
+width costs **−3.7 dB** (one scan each). The format sits just above the knee of that curve:
 squeezing it is expensive, widening it is cheap but not free.
 
 Doubling the lane width instead of the rows, for the same amount of paper,
-was predicted to give +3 dB. On paper it gave +0.6 dB, which is inside the
-scan-to-scan spread, so that number counts as not measured at all.
+was predicted to give +3 dB. On paper the wide sheet reads 1.3 dB *worse*,
+but that is one scan of each, inside the largest scan-to-scan spread, so it
+counts as not measured at all.
 
 ## The top end is saturated, not rolled off
 
@@ -119,17 +128,19 @@ Once it moves more, the blur mixes two positions that have nothing to do with
 each other. The ear had found the knee before the calculation found the curve:
 the hand-tuned "+4 dB at 2600 Hz" sits right on it.
 
-## The scanner settings that silently cost 8 dB
+## The scanner settings that can silently cost 8 dB
 
 The sub-pixel position lives in the partially covered pixels at the stroke's
 edges. A 4 px stroke at x.3 differs from one at x.7 only in how its two edge
 pixels share the ink. So:
 
-- **Setting a white point costs 8.6 dB**, silently and irreversibly. Zeroing
-  everything paler than 4/255 is enough.
+- **Setting a white point cost 8.6 dB** on one light print, silently and
+  irreversibly. Zeroing everything paler than 4/255 was enough. Three darker
+  prints lose nothing even at 32/255, so it depends on how dark the ink came out.
 - **Sharpening is worse.** A second flatbed read the same sheets at
   **−19.8 dB** where the first scanner gave −3.95, and at −1.5 dB where the
-  first gave +11.9. The sheet itself caught it: a 4 px stroke can only get
+  first gave +11.9. (The second of those reads at +12.7 dB since the clocks
+  time every lane; the first is still lost.) The sheet itself caught it: a 4 px stroke can only get
   *wider* on its way through toner and glass (six good scans measure 4.32 to
   4.59 px), and this scanner returned **3.2 px**. Something was steepening the
   edges, and the pixels it squared off were the signal.
@@ -160,8 +171,8 @@ down the page at **1.10 to 1.44 px**. No available hardware gets anywhere near
 0.65, so the idea is closed and the stroke stays.
 
 That same blur turns out to be the format's biggest single loss. A sheet that
-never leaves the computer reads at **32.6 dB**; paper reads at **11.8 to
-12.3 dB**. About 17 dB of that gap is vertical print and scan blur, confirmed
+never leaves the computer reads at **35.8 dB**; speech on paper reads at
+**11 to 12 dB**, and at **13.6 to 15.2 dB** with two rows a sample. About 17 dB of that gap is vertical print and scan blur, confirmed
 on all four printer/scanner pairs, and only a different class of printer would
 remove it.
 
@@ -217,8 +228,9 @@ its own.
 - **The format pays ~17 dB to vertical blur**, and nothing at hand removes it.
 - **The scanner's whine** is handled at listening time, not in the reader.
 - **The reader has one live knob, `--aperture`**: the width of the centroid
-  window. Too narrow on a clean read costs 18 dB; too wide on a dirty one costs
-  0.15 dB. So it stays wide by default.
+  window. At one row a sample, 3 px instead of the default 8 costs 7 dB on
+  paper; at two rows, 16 px costs 1.6 to 1.9. No printed sheet beats the default
+  by more than 0.2 dB, so it stays.
 - **The next sheets** went to a new laser printer and an inkjet, scanned three
   times each on a new scanner. The template fit lost on all twelve scans, worse
   on the inkjet's differently shaped stroke than on the laser's, and was

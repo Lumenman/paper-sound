@@ -9,7 +9,7 @@ header, no checksum and no metadata; a sheet is a picture of its own contents.
 
 `print --rows 2` draws each sample across two rows instead of one. The ink's
 slope per row halves, a lane holds half a second, and a sheet holds half the
-audio -- paper spent on quality, worth +1.9 dB measured. That is not encoded
+audio -- paper spent on quality, worth +1.8 to +3.0 dB measured. That is not encoded
 either: the clocks are printed with a period in SAMPLES, so on paper their
 period is that many rows TIMES the rows per sample, and the reader divides what
 it measures. `read` takes no flag, and a sheet printed before this existed
@@ -37,18 +37,24 @@ upside-down scan turns itself -- see pilot_retime().
 
 Two corrections, then: the clocks, and the skew estimate in read_curves_page().
 Do not read a single number for either as a property of this reader. Measured
-the same way on two printed and scanned sheets:
+the same way on thirteen scans, these four among them (LAB 34):
 
-                      skew estimate   clock retiming   how the sheet lay
-    the crooked sheet    +2.34 dB        +1.44 dB      17.7 px of skew
-    the rippled sheet    +0.09 dB        +4.88 dB      4.9 px, 9 px of ripple
+                      skew estimate   clocks      how the sheet lay
+    01.png               +0.1 dB       +6.0 dB     3.8 px of skew
+    scan_rows1.png       +0.3 dB      +14.4 dB     8.4 px
+    sheetB_scan.png      +4.9 dB       +7.8 dB    31.9 px
+    sheetD_scan3.png    +14.9 dB       +4.7 dB    32.8 px
 
 Opposite answers, for a mechanical reason: each correction is worth exactly as
 much of its own defect as that sheet happened to carry, and neither defect is
 knowable until the sheet is on the platen. They are insurance at a fixed
 premium -- nothing for the skew, two lanes for the clocks -- against a payout
-that has run from 0.1 dB to 5 dB so far. The case for keeping both is the worst
-sheet, not the average one. Those two sheets are named throughout this file.
+that has run from 0.1 to 14.9 dB for the skew and from 3.9 to 14.4 for the
+clocks. The case for keeping both is the worst sheet, not the average one.
+
+Two older sheets are named throughout this file: the crooked one, which lay
+17.7 px crooked, and the rippled one, 4.9 px crooked with 9 samples of ripple.
+Their scans are not kept, so what is quoted of them is an earlier reader's.
 
     paper_sound.py print song.wav -o sheet
     paper_sound.py print song.wav --paper letter --margin-mm 12
@@ -62,8 +68,8 @@ sane print dialog gets it right on its own. If a sheet comes out faint, print
 it again darker rather than fixing it afterwards.
 Scanning: greyscale at the same dpi with every adjustment off -- no
 auto-contrast, no levels, no white or black point, no sharpening, no deskew,
-not bitonal. A white point is the expensive one: it can cost 8.6 dB in silence
-and cannot be undone. See retouched().
+not bitonal. A white point is the risky one: on one light print it cost 8.6 dB in
+silence, and it cannot be undone. See retouched().
 """
 import argparse
 import os
@@ -90,16 +96,13 @@ STROKE = 4.0    # px, width of a curve's stroke
 MARGIN = 1.5    # px of lane kept clear at the extremes of the excursion
 STICKY = 11     # rows the window's aim leans on, dneedle's stickyFact; 0 = off
 APERTURE = 2 * STROKE   # px of lane the centroid window looks at, centred on
-                        # the trace. The one live tuning knob in the reader,
-                        # and the only one whose best value is a property of
-                        # the scan rather than of the format: on a sheet that
-                        # never met a printer, 8 px scores +31.10 dB and 3 px
-                        # scores +13.00; on a printed and scanned one, 3 px
-                        # scores +1.95 and 8 px +1.80. Wide sees all of the
-                        # stroke, narrow rejects
-                        # the grime beside it. The default sits wide because
-                        # the loss is not symmetric -- too narrow on a clean
-                        # read costs 18 dB, too wide on a dirty one costs 0.15.
+                        # the trace. The one knob in the reader that still moves the
+                        # score. Wide sees all of the stroke, narrow rejects
+                        # the grime beside it, dB at 3 / 8 / 16 px:
+                        #   never printed         10.7   35.8   27.5
+                        #   sheetB_scan, rows 1    5.5   12.2   11.9
+                        #   sheetD_scan1, rows 2  13.4   13.6   12.0
+                        # No printed sheet here beats 8 by more than 0.2 dB.
 
 BASELINE = 331  # samples of moving average subtracted. Measured, that is
                 # -3 dB at 8.8 Hz on an A4 sheet at 600 dpi, not the 20 Hz this
@@ -141,8 +144,8 @@ CLOCK_ROWS = (1, 2)  # the ones the clocks are asked to tell apart unaided. A
 DEC_TAPS = 16   # half-length of the windowed sinc thin() filters with,
                 # in CYCLES of its own cutoff -- lowpass() turns that into
                 # samples, because a kernel is only as good as the number of
-                # cycles it holds. 8 and 32 measure the same (24.1 dB against
-                # 24.5 on a digital sheet), so the ceiling is the straight-line
+                # cycles it holds. 8 and 16 measure the same (24.84 dB both
+                # on a digital sheet), so the ceiling is the straight-line
                 # stretch `print` draws with and not the filter's skirt.
 PILOT_SLACK = 1.118  # how far off its printed period a clock may read, as a
                 # ratio. The closest pair of candidates above is 1.25 apart, so
@@ -425,21 +428,20 @@ def lane_drift(ink, lanes, span, narrow=APERTURE, sticky=STICKY, strips=STRIPS):
     though not much. Measured on paper, r against the audio that was printed:
 
         sheet          one line   aimed, per strip
-        sheetB_scan     0.9683         0.9683
-        sheetC_scan     0.9712         0.9704
-        sheetD_scan1    0.9784         0.9781
-        sheetD_scan2    0.9810         0.9814
-        sheetD_scan3    0.9757         0.9785
-        sheetD_scan4    0.9843         0.9844
-        01.png          0.9436         0.9445
-        02.png          0.9124         0.9141
+        sheetB_scan     0.9705         0.9711
+        sheetC_scan     0.9618         0.9618
+        sheetD_scan1    0.9790         0.9789
+        sheetD_scan2    0.9794         0.9798
+        sheetD_scan3    0.9755         0.9818
+        sheetD_scan4    0.9841         0.9843
+        01.png          0.9644         0.9646
+        02.png          0.9214         0.9230
 
-    Five up, two down, one level, and the largest move either way is 0.0028 --
-    0.13 dB on sheetD_scan3, which is the most bent sheet here. Split between
-    the two halves, on the three sheets it was taken apart on: the aim carries
-    D3's whole +0.0028 and C's whole -0.0008, the strips carry 02's +0.0019.
-    Strips of 1, 4, 8 and 16 land within 0.0002 of each other, so the count is
-    not a knob worth turning; 8 is what STRIPS says.
+    The largest move is sheetD_scan3's 0.0063, which is 1.3 dB, and the aim
+    carries nearly all of it; everywhere else it is 0.1 dB or less, and on 02
+    and sheetB_scan the strips carry it. Strips of 4, 8 and 16 land within
+    0.0002 of each other on the three sheets tried, so the count is not a knob
+    worth turning; 8 is what STRIPS says.
 
     ponytail: a mean over lanes is only geometry while the content cancels, and
     it cancels as the root of the lane count. On a full sheet of 60 to 240
@@ -557,10 +559,10 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     0.12 dB worse than the segmentation below. There is nothing there to win.
 
     What this estimate is worth is a property of the sheet, not of the reader.
-    Leaving the skew alone costs 2.34 dB on the crooked sheet, which lay 17.7
-    px crooked, and 0.09 dB on the rippled sheet, which lay 4.9 px crooked. It
+    Leaving the skew alone costs 14.9 dB on sheetD_scan3, which lay 32.8 px
+    crooked, and 0.1 dB on 01.png, which lay 3.8 px crooked. It
     is worth as much skew as there is, which is not knowable until the sheet is
-    on the platen -- so it is kept for the crooked sheet, not for the average
+    on the platen -- so it is kept for the worst sheet, not for the average
     one. It costs nothing and needs no mark on the page.
     """
     cut = cut_off(ink)
@@ -571,7 +573,7 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     # and what it has to hold is the smear one row of a moving stroke leaves --
     # which scales with the lane, because the excursion does. Measured on three
     # geometries: the optimum is 4 px at pitch 18.4, 8 at 38.7 and 16-24 at
-    # 77.4, and reading the 77.4 sheet at 8 costs 6.0 dB. On the sheets that
+    # 77.4, and reading the 77.4 sheet at 8 costs 5.3 dB. On the sheets that
     # were already here it changes nothing worth the name -- 37.4 px of pitch
     # asks for 7.7 px of window instead of 8, and every score holds to four
     # figures.
@@ -701,7 +703,8 @@ def steepened(ink, lanes, stroke=STROKE, limit=SHARP):
 
     Measured widths, printed stroke 4 px: 4.00 on a sheet straight out of
     `print`, 4.32 to 4.59 on six scans that read between 0.956 and 0.979, and
-    3.21 to 3.30 on the two that read 0.10 and 0.64. Nothing lands between 4.00
+    3.21 to 3.30 on the two that read 0.07 and 0.64 (0.97 since the clocks
+    time every lane). Nothing lands between 4.00
     and 4.32, which is where the line goes.
 
     The width expected is STROKE flat, not scaled by anything. The stroke is
@@ -742,7 +745,8 @@ def retouched(ink, comb=COMB):
     this check -- three attempts at measuring the harm from the image alone all
     came to nothing, and one of them ranked the ruined scan cleaner than the
     intact ones. What is known is the asymmetry. A white point that reaches
-    into the ink costs a curve read 8.6 dB and cannot be undone, a rescan costs
+    into the ink has cost a curve read 8.6 dB (one light print; three darker
+    ones lost nothing, LAB 34) and cannot be undone, a rescan costs
     a minute, and a levels tool leaves this trace whether or not it did damage.
     So the note names what was found and what to do about it, and does not
     accuse the scan of being broken.
@@ -974,7 +978,7 @@ def do_print(args):
     # per row at 2. Nothing else in the layout knows about it.
     rows = int(getattr(args, "rows", 1) or 1)
     # Not on the command line: the project's own table prices the clocks at
-    # 1.6% of the sheet for 1.4-4.9 dB, so there is no sane reason to decline
+    # 1.6% of the sheet for 3.9-14.4 dB, so there is no sane reason to decline
     # them. The selftest still prints clockless sheets through here.
     secs, rate, edge, pilot = capacity(args.paper, args.dpi, args.margin_mm,
                                        pitch, rows,
@@ -1102,25 +1106,25 @@ def despeckle(x, thresh=DESPECKLE, reach=10):
     thing the threshold exists to catch.
 
     Off by default, and that is a measurement, not caution. Against the audio
-    that was printed, on a scan with specks of solid ink pasted into it:
+    that was printed, with specks of solid ink pasted into two scans, r:
 
-        blots on the sheet     off     at 20
-        none                  0.811    0.753
-        200 of r=4px          0.786    0.742
-        2000 of r=4px         0.559    0.583
-        2000 of r=8px         0.323    0.476
+        blots on the sheet    sheetB_scan off, at 20    scan_rows1 off, at 20
+        none                      0.971   0.915             0.970   0.924
+        200 of r=4px              0.950   0.895             0.954   0.911
+        2000 of r=4px             0.799   0.748             0.823   0.782
+        2000 of r=8px             0.029   0.034             0.011   0.014
 
-    On a clean or lightly marked page it only takes signal -- a printed stroke
+    (2000 of r=4 is the best throw of three and of two; the others read lower
+    and it did not help there either.) It takes signal -- a printed stroke
     at a real transient steps as hard as a blot does, and nothing in the trace
-    tells them apart. Swept over the crooked sheet, an ordinary scan with no
-    blots on
-    it, every setting is worse than off and the cheapest of them is ruinous:
+    tells them apart. Swept over sheetB_scan as it is, every setting is worse
+    than off and the cheapest of them is ruinous:
 
-        off    2      3      5      8      12
-        0.781  0.122  0.290  0.474  0.614  0.684
+        off    2      3      5      8      12     20
+        0.971  0.144  0.339  0.551  0.733  0.830  0.915
 
-    It pays on a page that is genuinely filthy, which is what the flag is for,
-    and it is off by default because most pages are not. What looked like impulse noise on these scans was not:
+    So it is a last resort. An earlier reader got 0.476 with it against 0.323
+    on the dirtiest page of another sheet; nothing here repeats that. What looked like impulse noise on these scans was not:
     it was every lane being read from the page's rows instead of its own.
     """
     if not thresh:
@@ -1204,8 +1208,8 @@ def pilot_timebase(lane, periods=1, rows=None):
     does not.
 
     How much of it there is varies by the day. The crooked sheet's two clocks
-    read 1.01 and 1.42 samples rms and taking it out was worth 1.44 dB; the
-    rippled sheet read 1.38 and 9 samples peak to peak, and was worth 4.88 dB.
+    read 1.01 and 1.42 samples rms, the rippled sheet's 1.38 and 9 samples peak
+    to peak. What the clocks are worth in all is in the table at the top.
 
     Nothing on a finished sheet without clocks can measure it. The ripple is
     purely vertical, so it leaves no horizontal signature: across a scan the
@@ -1374,7 +1378,8 @@ def retime(song, sr, j, j_end=None):
     that; the sheet's own geometry can, and it varies across the page by
     definition.
 
-    Worth 0.14 dB there, and it costs nothing: the clocks are lanes 0 and
+    Worth +0.9 dB over the average on sheetD_scan3, +0.2 on sheetB_scan and
+    nothing on 01.png, and it costs nothing: the clocks are lanes 0 and
     n - 1, so the line between them is already measured.
     """
     t = np.arange(sr)
@@ -1447,8 +1452,8 @@ def clock_order(rates, verb):
 
     Two clocks at the SAME rate cannot say either -- that sheet was printed
     before the rates differed -- and that is worth saying out loud rather than
-    treating as a quiet no. 04.png here is such a sheet: it reads 0.0029
-    against the audio that went onto it the way it was scanned and 0.4706
+    treating as a quiet no. 04.png here is such a sheet: it reads 0.005
+    against the audio that went onto it the way it was scanned and 0.597
     turned, and neither number is visible from inside.
     """
     if list(rates) == [PILOT_END, PILOT]:
@@ -1489,10 +1494,11 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
 
     Two clocks are retimed against as the two ends of a line, not averaged --
     see retime(). Averaging assumes they saw the same thing and they do not:
-    on the crooked sheet it scores 0.7761 against 0.7789 for the right-hand
-    clock used alone, which is the average being dragged by an error it was
-    supposed to cancel. Riding the line between them scores 0.7810 and needs no
-    choice made about which end to trust.
+    on sheetB_scan it scores 10.1 dB against 10.6 for the right-hand clock
+    used alone, which is the average being dragged by an error it was
+    supposed to cancel. Riding the line between them scores 10.3 there, and on
+    sheetD_scan3 13.6 against 12.8 for the average and 11.0 for the better
+    clock, with no choice made about which end to trust.
     """
     if not pilot or len(song) < 3 * sr:
         return thin(song, sr, rows or 1), n, [], False, rows or 1
@@ -1565,7 +1571,7 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
     #
     # It takes BOTH clocks agreeing. The two mistakes are not each other's
     # mirror: thinning a sheet that was not printed thin throws away the top
-    # half of its band -- 32.64 dB to 12.49 measured -- and the wav will not
+    # half of its band -- 35.8 dB to 16.7 measured -- and the wav will not
     # give it back, while reading a thin sheet as a plain one costs a `sox
     # speed` and nothing at all. One clock is one lane's word, and a plain lane
     # has passed for a clock here before (see pilot_bin), so a single clock
@@ -2073,8 +2079,8 @@ def selftest():
 
     # A sheet rendered with a skew drawn into it, which is now the reader's own
     # problem: nothing on the page says how crooked it is. What finding it is
-    # worth depends on the sheet -- 2.34 dB on the crooked sheet at 17.7 px of
-    # skew, 0.09 dB on the rippled sheet at 4.9 px -- so this checks the
+    # worth depends on the sheet -- 14.9 dB on sheetD_scan3 at 32.8 px of
+    # skew, 0.1 dB on 01.png at 3.8 px -- so this checks the
     # mechanism at a skew that makes it matter rather than at a typical one.
     #
     # The last of these is the check on it. 24 px of drift down a 600-row sheet

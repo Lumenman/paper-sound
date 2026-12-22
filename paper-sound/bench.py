@@ -13,9 +13,9 @@ a printer and a flatbed do things no simulation of them predicted correctly.
 The last argument is the wav that was printed; everything before it is the
 scans, in playing order. It prints one line:
 
-    sheet.png   r=0.9383  lanes  57 at 6574 Hz  2 clocks  median 0.9354
-                below 0.5: 1/56  worst 0.28 0.79 0.82
-                below 0.5 at second 31
+    sheet.png   r=0.9711  lanes  59 at 6575 Hz  2 clocks  median 0.9712
+                below 0.5: 1/58  worst 0.28 0.87 0.88
+                below 0.5 at second 1
 
 `--rows=` is `read --rows`: a sheet printed at 3 or 4 rows a sample says so
 only if asked, see CLOCK_ROWS in paper_sound.py.
@@ -23,10 +23,10 @@ only if asked, see CLOCK_ROWS in paper_sound.py.
 `--same` says the scans are one sheet scanned more than once, rather than the
 pages of one recording, and adds a median line under them. It is there because
 one scan does not measure a sheet: four scans of sheetD, same settings, spread
-over 1.68 dB, and the better of two taken minutes apart was the one whose
+over 1.33 dB, and the better of two taken minutes apart was the one whose
 carriage rippled worse. Under the old whole-sample lag that spread looked like
-1.5-2 dB and more, much of it the count rather than the scan (LAB 29.10); on
-the sheets since it is 0.5-0.7. Anything smaller than the spread is the
+1.5-2 dB and more, much of it the count rather than the scan (LAB 29.10); over
+twenty sheets it is 0.6 at the median and 1.7 at most (LAB 34). Anything smaller than the spread is the
 scanner talking, not the sheet -- so a difference worth reporting is a
 difference between medians of three, and the spread printed beside the median
 says whether the number is even worth having.
@@ -59,15 +59,15 @@ seconds out of a hundred barely moves the total and is very audible, so the
 count below 0.5 and the worst few are printed as well.
 
 What to expect. A full sheet straight out of `print`, never on paper, reads
-back at r > 0.999 -- less than that means the reader is broken rather than the
+back at r > 0.999 at one row a sample and at 18-25 dB at two to four -- less than that means the reader is broken rather than the
 paper. A partial sheet scores lower for an uninteresting reason: its last lane
 is padded with silence and correlates with nothing.
-Printed and scanned, the sheets here come back at 0.92 to 0.97, and what
+Printed and scanned, the sheets here come back at 0.92 to 0.985, and what
 separates them is the scanner rather than the format: how crooked the sheet lay
 and how badly the carriage rippled that day. Below about 0.85 something is
 worth finding, and the warnings `read` prints are where to start looking --
 `--aperture` first if the sheet's pitch is not the default one, since the
-window is tuned for 38.7 px and a wider lane wants it wider (6.0 dB on the
+window is tuned for 38.7 px and a wider lane wants it wider (5.3 dB on the
 77.4 px sheet here).
 """
 import os

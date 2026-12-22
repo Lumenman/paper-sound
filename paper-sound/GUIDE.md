@@ -133,17 +133,12 @@ Ready-made chains for speech sit alongside: `prep.bat`, `prep2.bat`,
 `sox --stats` at the end. Inside is a measured density menu with RMS and crest
 factor targets.
 
-`prep4.bat` is the fourth one, and it **lost**: do not print with it. It has a
-pre-emphasis fitted to the top-end roll-off measured off a scan rather than
-chosen by ear, and on paper it came in 1.24 dB behind `prep.bat` (LAB §23.8).
-The fit is not to blame: the carrier's top is not attenuated but saturated.
-Extra amplitude up top is lost entirely, because the stroke cannot travel far
-enough between rows. The `+4 at 2600` in `prep.bat` sits exactly on the knee,
-and the ear found that knee before the calculation found the curve. The file is
-kept as a record of the experiment and as an example of how to measure: it
-writes a `_flat` file next to its output, and such sheets must not be judged
-against the printed file, which is distorted on purpose. The more accurate the
-pre-emphasis, the worse that comparison looks.
+Do not lift the top further than `prep.bat` does. A pre-emphasis fitted to the
+roll-off measured off a scan came in 1.24 dB behind it on paper (LAB §23.8):
+the carrier's top is not attenuated but saturated, because the stroke cannot
+travel far enough between rows, and `+4 at 2600` sits exactly on the knee. If
+you try another equaliser, score the sheet against the same chain without it,
+not against the printed file: that one is distorted on purpose.
 
 **About sox.** It is only needed here, for preparing audio; neither printing
 nor reading asks for it. The bat files first look for their own copy in

@@ -80,8 +80,8 @@ Measured on three sheets differing only in how much top was printed: at 2600 Hz
 +4.3 dB of extra ink came back as +0.7, and at 3000 Hz +6.1 dB came back as
 −0.2, while below 1200 Hz the same sheets pass their differences through one for
 one. Pre-emphasis buys the first few dB and nothing after — `prep.bat`'s `+4` at
-2600 Hz was chosen by ear and sits on the knee, and `prep4.bat` is the record of
-what happens past it.
+2600 Hz was chosen by ear and sits on the knee; a stronger lift, fitted to the
+measured loss, came in 1.24 dB behind it on paper.
 
 What does buy top is `--rows 2`. It halves the step per row for the same audio,
 which lifts the ceiling by 6 dB; its measured **+1.8 to +3.0 dB** had no

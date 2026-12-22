@@ -664,8 +664,8 @@ def declick(x, joins, n):
 def full_scale(x):
     """What to divide `x` by so that its loudest fills a lane. 0 for silence.
 
-    The one rule, in one place: print, read and the slip bench all put full
-    scale at the 99.9th percentile with HEADROOM over it, and a sheet printed
+    The one rule, in one place: print and read both put full scale
+    at the 99.9th percentile with HEADROOM over it, and a sheet printed
     by one number and read back by another is off by the difference.
     write_wav below is where that number is measured and argued.
 

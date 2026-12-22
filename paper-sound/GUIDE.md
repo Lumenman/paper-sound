@@ -323,7 +323,6 @@ scale is brought to the first one's rate.
 | `--upside-down` | if the sheet was printed before the clocks became different and plays backwards |
 | `--sr` | set the number of samples per lane by hand |
 | `--no-pilot` | read without the clocks (and without retiming) |
-| `--despeckle` | outlier suppression; **off by default**, and that is a measurement, not caution: on a clean sheet it only hurts (0.971 → 0.144 at threshold 2), and on sheets with blots pasted on it did not help either (README). A last resort |
 
 ---
 

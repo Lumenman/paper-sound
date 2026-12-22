@@ -263,7 +263,6 @@ that goes wrong, plus one real tuning knob.
 | `--sr` | measured | force samples per lane, if sheets differ in height |
 | `--aperture` | `8` px scaled by the sheet's pitch | px of lane the centroid looks at. The one knob that still moves the score — see below |
 | `--no-pilot` | clocks used | read the clock lanes as audio, giving up the timing: r 0.971 → 0.856 on one sheet, 0.970 → 0.608 on another |
-| `--despeckle` | `0` (off) | flatten samples that jump more than this multiple of the median step. A last resort — see below |
 
 The knobs that used to sit here — `--sticky`, `--hp`, `--declick` — were swept
 over a real sheet and moved r by 0.0002 to 0.002. Their mechanisms are real,
@@ -327,31 +326,6 @@ the wide sheet at 8 costs **5.3 dB**; on sheets at the standard pitch the rule
 changes nothing (37.4 px asks for 7.7 px of window instead of 8, and every
 score holds to four figures). A number given on the flag is used as it stands.
 
-#### `--despeckle` is off for a reason
-
-On an ordinary scan every setting is worse than off, and the cheapest is
-ruinous (`sheetB_scan.png`, r):
-
-| off | 2 | 3 | 5 | 8 | 12 | 20 |
-|---|---|---|---|---|---|---|
-| 0.971 | 0.144 | 0.339 | 0.551 | 0.733 | 0.830 | 0.915 |
-
-A printed stroke at a real transient steps as hard as a speck of dust does, and
-nothing in the trace tells them apart. A filthy page does not change that —
-measured with specks of solid ink pasted onto two sheets, r:
-
-| blots on the sheet | `sheetB_scan`, off | at 20 | `scan_rows1`, off | at 20 |
-|---|---|---|---|---|
-| none | 0.971 | 0.915 | 0.970 | 0.924 |
-| 200 of r=4px | 0.950 | 0.895 | 0.954 | 0.911 |
-| 2000 of r=4px, 3 and 2 throws | 0.11–0.80 | 0.11–0.75 | 0.30–0.82 | 0.28–0.78 |
-| 2000 of r=8px | 0.03 | 0.03 | 0.01 | 0.01 |
-
-It is a last resort. An earlier reader got 0.476 with it against 0.323 without
-on the dirtiest page of another sheet; on these two it has not helped once. In
-three of the throws the clocks' ripple was noted, and it tracks the damage: 1.3,
-3.2 and 5.6 samples for reads of 0.80, 0.41 and 0.30.
-
 ## Known limits
 
 - **The limit on crookedness is the size of the glass.** It used to be the lane
@@ -398,12 +372,13 @@ three of the throws the clocks' ripple was noted, and it tracks the damage: 1.3,
   measured.
 - **More than two edges in a lane: asked, and closed.** A stroke gives its lane
   two edges; a grating of N bars would give 2N, which by the edge count is N
-  times the information. The paper does not hand it over. `grating.py` prints
-  nine gratings beside a reference stroke and measures what comes back: on
+  times the information. The paper does not hand it over. A strip of nine
+  gratings beside a reference stroke was printed and measured: on
   **still** bars the grating wins by 8 dB. But the format moves its grating with
   the audio, and a moving one lives only while the vertical blur is small --
   0.65 px is the crossover, against the 1.10 measured. No corner of the square
-  reaches it, so `slip.py` stays a simulator and the stroke stays the format.
+  reaches it, so the stroke stays the format. `grating.py` and `slip.py`, which
+  asked, are in git under the tag `tools-dropped`.
   Two more things came off that sheet: the blur's asymmetry belongs to the
   **printer**, its paper feed rather than the scanner's carriage (one printer
   reads 0.57 and 0.31 down over across on two pieces of glass, the other 1.05
@@ -439,12 +414,10 @@ three of the throws the clocks' ripple was noted, and it tracks the damage: 1.3,
 | `paper_sound.py` | the format: print, holds, read, selftest |
 | `read_tracks.py` | raster work — loading a page, cutting it into lanes, resampling |
 | `bench.py` | scores a read against the audio that was printed |
-| `grating.py` | gratings against the stroke: print a strip, read it, `--cross` for both directions on one sheet |
-| `slip.py` | the vernier, simulated: an instrument, not a format -- it never earned paper |
 
 `paper_sound.py selftest` prints a sheet, reads it back and checks the geometry,
 the resampler's anti-aliasing, the skew estimate against a sheet drawn crooked,
 the clock against a sheet whose rows have been rippled, the upside-down turn off
 the two clock rates, the ink bound that throws out the scanner's own edge,
-both warnings above, and the impulse rejection. It touches
+and both warnings above. It touches
 no files outside a temporary directory.

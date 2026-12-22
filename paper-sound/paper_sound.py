@@ -121,7 +121,6 @@ SKEW_GAP = 15   # px of skew across the page that the fit and the sheet's own
                 # ink edges may disagree by before it is called out; lane_drift()
 STRIPS = 8      # strips of rows the page's bend is fitted in, lane_drift()
 DECLICK = 16    # samples a lane join is spread over: 2.4 ms at 600 dpi on A4
-DESPECKLE = 0   # multiple of the median step a sample may jump; 0 = off
 PILOT = 32      # samples per cycle of the first clock lane; 0 = no clocks
 PILOT_END = 20  # the last clock's cycle -- deliberately not PILOT. A sheet is
                 # otherwise symmetric under a 180 degree turn, so which rate
@@ -537,7 +536,7 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     density and exposure drop out of the answer. Gamma does not: a curved tone
     response reweights the pixels either side of the stroke against each other,
     and only a symmetric profile is spared. See the head of this file, which
-    says it right, and axis.py, which exists because of it.
+    says it right.
 
     Skew cannot be read by cross-correlating strips of the page against the
     top strip, which is the obvious way and works only while something in the
@@ -1090,61 +1089,6 @@ def do_print(args):
 
 # -------------------------------------------------------------------- reading
 
-def despeckle(x, thresh=DESPECKLE, reach=10):
-    """Flatten samples that leave the trace and come straight back.
-
-    A speck of dust inside the aperture, or a dropout in the scan, pulls the
-    measurement for as long as it covers: a step out and a step back, a few
-    samples apart. This is the impulse rejection used in optical-sound
-    restoration, which was written for the same material -- the step is taken
-    out of the DERIVATIVE and the trace re-integrated, so a burst is flattened
-    rather than merely notched, and the signal either side of it keeps its own
-    level.
-
-    The threshold is a multiple of the MEDIAN step rather than of the largest:
-    the largest step is set by the worst artefact on the page, which is the one
-    thing the threshold exists to catch.
-
-    Off by default, and that is a measurement, not caution. Against the audio
-    that was printed, with specks of solid ink pasted into two scans, r:
-
-        blots on the sheet    sheetB_scan off, at 20    scan_rows1 off, at 20
-        none                      0.971   0.915             0.970   0.924
-        200 of r=4px              0.950   0.895             0.954   0.911
-        2000 of r=4px             0.799   0.748             0.823   0.782
-        2000 of r=8px             0.029   0.034             0.011   0.014
-
-    (2000 of r=4 is the best throw of three and of two; the others read lower
-    and it did not help there either.) It takes signal -- a printed stroke
-    at a real transient steps as hard as a blot does, and nothing in the trace
-    tells them apart. Swept over sheetB_scan as it is, every setting is worse
-    than off and the cheapest of them is ruinous:
-
-        off    2      3      5      8      12     20
-        0.971  0.144  0.339  0.551  0.733  0.830  0.915
-
-    So it is a last resort. An earlier reader got 0.476 with it against 0.323
-    on the dirtiest page of another sheet; nothing here repeats that. What looked like impulse noise on these scans was not:
-    it was every lane being read from the page's rows instead of its own.
-    """
-    if not thresh:
-        return x
-    d = np.diff(x)
-    lim = thresh * np.median(np.abs(d))
-    if not lim:
-        # More than half the read is flat: a page lost whole, a tail of blank
-        # lanes, a genuinely silent passage. The median step is then zero, and
-        # a threshold of zero makes an outlier of every sample there is -- the
-        # flag would flatten the whole file, which is the opposite of what it
-        # is for. Nothing to measure against, so nothing is taken out.
-        return x
-    for i in np.flatnonzero(np.abs(d) > lim):
-        j = i + 1
-        while j < len(d) and j - i <= reach and abs(d[j]) > lim:
-            j += 1          # ride out the burst, up to `reach` samples of it
-        d[i] = (d[i - 1] + d[j]) / 2 if 0 < i and j < len(d) else 0.0
-    return np.concatenate(([x[0]], x[0] + np.cumsum(d)))
-
 def pilot_bin(lane, slack=PILOT_SLACK, rows=None):
     """The clock's bin, printed rate and rows per sample, or None if not a clock.
 
@@ -1696,8 +1640,7 @@ def do_read(args):
 
     song = np.concatenate([piece for piece, _ in songs])
     joins = lane_joins(songs)
-    song = declick(highpass(despeckle(song, args.despeckle), BASELINE),
-                   joins, DECLICK)
+    song = declick(highpass(song, BASELINE), joins, DECLICK)
     # Not <scan>.wav: `print song.wav` writes song.png, and reading that back
     # without -o used to write over the recording it was printed from.
     out = args.out or args.scans[0].rsplit(".", 1)[0] + "_read.wav"
@@ -1798,19 +1741,11 @@ def selftest():
         assert list(lane_joins(two)) == [rate, 2 * rate, 3 * rate, 4 * rate], (
             f"lane joins over two sheets: {list(lane_joins(two))}")
 
-        # A read that is mostly silence has no median step to threshold
-        # against, and a threshold of zero would flatten what is left of it.
-        quiet = np.zeros(200)
-        quiet[100] = 1.0
-        assert despeckle(quiet, 20)[100] == 1.0, (
-            "despeckle on a silent read took out the only sample in it")
-
-        # The same shape of audio one rung lower, where full scale is decided:
-        # a percentile is not a maximum. Silence with a click in it has 99.9%
-        # of its samples at zero, so its 99.9th percentile is zero, and a zero
-        # scale was read as "all silence" by print, by write_wav and by the
-        # slip bench alike -- the click thrown away by the very rule that
-        # exists to keep it. Printed, the page came out the page pure silence
+        # Where full scale is decided, a percentile is not a maximum. Silence
+        # with a click in it has 99.9% of its samples at zero, so its 99.9th
+        # percentile is zero, and a zero
+        # scale was read as "all silence" by print and by write_wav alike --
+        # the click thrown away by the very rule that exists to keep it. Printed, the page came out the page pure silence
         # prints; written, the wav came back without a nonzero sample in it.
         click = np.zeros(8 * rate)
         click[100:103] = 0.8
@@ -2327,18 +2262,6 @@ def selftest():
     assert ink_rows(faint[:, :60]) == ink_rows(speck[:, :60]),         "one speck moved a lane's ink rows"
     assert ink_lean(faint) and ink_lean(speck), "one speck hid the page's lean"
 
-    # Impulse rejection: a blot's worth of samples out of the trace and back,
-    # flattened, and the signal either side of it left exactly where it was.
-    clean = np.sin(2 * np.pi * 7 * np.arange(600) / 600)
-    dirty = clean.copy()
-    dirty[300:306] += 5.0
-    fixed = despeckle(dirty, 20)
-    assert np.abs(dirty - clean).max() == 5.0, "the bench blot is not 5 px"
-    # What is left is the two replacement steps, not the blot: the trace either
-    # side of it keeps its level to a fraction of a sample.
-    assert np.abs(fixed - clean).max() < 0.2, "despeckle left the blot in"
-    assert np.array_equal(despeckle(dirty, 0), dirty), "despeckle ran when off"
-
     print(f"selftest ok: {n} lanes at {out_rate} Hz, round trip {r:.4f}, "
           f"clock {before:.3f} -> {after:.3f}, two rows a sample {r2:.4f}, "
           f"three {r4:.4f}")
@@ -2408,11 +2331,6 @@ def main():
                          f"want; a number given here is taken as it stands")
     rd.add_argument("--no-pilot", dest="pilot", action="store_false", default=True,
                     help="ignore the sheet's clock lane and read it as audio")
-    rd.add_argument("--despeckle", type=float, default=DESPECKLE,
-                    help=f"multiple of the median step a sample may jump before "
-                         f"it is read as dust, 0 off (default {DESPECKLE:g}). "
-                         f"For a genuinely filthy page; on a clean one it only "
-                         f"takes signal")
 
     sub.add_parser("selftest", help="print a sheet, read it back, check it")
 

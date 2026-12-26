@@ -1,5 +1,8 @@
+# The working journal has a private repository of its own, .lab.git here.
+/.lab.git/
+/paper-sound/LAB.ru.md
+
 # Sheets, scans, audio and cut lanes: the experiments, not the source.
-# LAB.ru.md carries the numbers they produced.
 *.png
 *.wav
 *.tif

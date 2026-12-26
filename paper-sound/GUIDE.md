@@ -7,8 +7,8 @@ the recording**, and with enough patience you could read it with a ruler.
 This guide is for someone opening the folder for the first time: how it works,
 what to set, how to print, how to scan, how to check the result, and what to do
 when it came out badly. The format and its measurements are described in
-detail in `../README.md`; the lab journal with every number is in `LAB.ru.md`
-next to this file (in Russian; `ARTICLE.md` tells the story in English).
+detail in `../README.md`; `ARTICLE.md` next to this file tells how it got
+there.
 
 Every command below is given the way it is run **from the project root** (the
 folder above this one):
@@ -135,7 +135,7 @@ factor targets.
 
 Do not lift the top further than `prep.bat` does. A pre-emphasis fitted to the
 roll-off measured off a scan bought nothing on paper at one row a sample
-(+0.2 dB, one scan each) and cost voice 1.2 to 1.7 dB at two (LAB §39):
+(+0.2 dB, one scan each) and cost voice 1.2 to 1.7 dB at two:
 the carrier's top is not attenuated but saturated, because the stroke cannot
 travel far enough between rows, and `+4 at 2600` sits exactly on the knee. If
 you try another equaliser, score the sheet against the same chain without it,
@@ -235,7 +235,7 @@ scanned at. STROKE 8 and --pitch 77 would keep the sheet the size it is at 600 d
 
 **About `--rows`.** Each sample is drawn over N rows: the ink's slope per row
 is N times smaller, and the sheet holds N times less sound. Measured on two
-printers and three recordings (`LAB.ru.md`, §39), dB over `--rows 1`:
+printers and three recordings, dB over `--rows 1`:
 
 ```
               voice          harpsichord    an A4 holds
@@ -294,8 +294,8 @@ sheet's own lean), but the sheet still has to fit on the glass entirely.
 **Three scans instead of one.** Scans of the same sheet, with the same
 settings, minutes apart, spread here by **0.1 dB** at the median and up
 to 1.1 (before the scorer aligned to a fraction of a sample and the reader
-followed the page's bow, LAB 29.10 and 38, it looked like 2 dB and more). Anything smaller than that is a conversation about
-the scanner, not about the format. So when you
+followed the page's bow, it looked like 2 dB and more). Anything smaller than
+that is a conversation about the scanner, not about the format. So when you
 measure something seriously, scan the sheet three times, lifting it and laying
 it down again between scans, and compare medians (`bench.py --same`, §8).
 
@@ -436,7 +436,7 @@ where the pair does show.
    sheet to another. But the reader does not have the wav. Predicted from the
    read itself, the same correction gives +0.1…+0.7 dB, and mostly below zero when it
    was fitted on another sheet: the treble lies under the paper's noise, and
-   lifting one lifts the other (`sigdep.py`, LAB §29.3). Treble can only be
+   lifting one lifts the other (`sigdep.py`). Treble can only be
    bought at print time, which is what `prep.bat` does, and `--rows 2`.
 
 **Checklist for the first sheet from a new pair:**
@@ -544,8 +544,8 @@ python paper-sound/picky.py x 50 1 d 165 1 0.95 pdp 13216 24 "strips/*.tif"
 
 Two arguments matter here: `165` instead of `330` (no 20 Hz high-pass on each
 strip, which costs 0.955 → 0.950) and the row rate instead of the audio rate.
-The intensity exponent is left at one: it was measured and means nothing
-(LAB §21.2). `picky` now prints what it made of these numbers itself; if the
+The intensity exponent is left at one: it was measured and means nothing.
+`picky` now prints what it made of these numbers itself; if the
 terminal shows something other than what you expected, the command was typed
 wrong.
 
@@ -618,7 +618,5 @@ first.
 - `../README.md`: the format, its measurements and known limits;
 - `ARTICLE.md`: what was tried, what failed, and what each step cost in
   decibels;
-- `LAB.ru.md`: the lab journal (in Russian): what was measured, what did not
-  hold up, what is still open. Every number this guide refers to is there;
 - the docstrings in `paper_sound.py` and `read_tracks.py`: why each constant is
   what it is. They are not comments on the code but its justification.

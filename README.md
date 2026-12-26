@@ -46,9 +46,9 @@ The program lives in `paper-sound/`, and so do the docs: a first-time guide
 (printing, scanning, calibration, testing, the scanner's whine) in
 `paper-sound/GUIDE.md`, and the story of what was tried and what each step cost
 in `paper-sound/ARTICLE.md`. In Russian: the same guide in
-`paper-sound/GUIDE.ru.md`, the same format description as this file in
-`paper-sound/README.ru.md`, and the lab journal -- every number and every dead
-end -- in `paper-sound/LAB.ru.md`. This file is the format itself.
+`paper-sound/GUIDE.ru.md` and the same format description as this file in
+`paper-sound/README.ru.md`. This file is the format itself. `LAB 38` and the
+like in code comments point at a working journal that is not published.
 
 ## The carrier
 
@@ -361,7 +361,7 @@ score holds to four figures). A number given on the flag is used as it stands.
   the price of half the sheet, which makes it a cost line rather than an
   exclusion. It has now been sized as well: a cross sheet through two printers
   and two scanners puts the blur down the page between 1.10 and 1.44 px of
-  gaussian sigma, 1.10 in the best of the four corners (LAB.ru.md, 24.10). That
+  gaussian sigma, 1.10 in the best of the four corners. That
   is the format's largest single loss, some 17 dB, and nothing here goes below
   it. And the scanner's
   own 823 Hz stripe, +16.7 dB over the source inside the band, which nothing in

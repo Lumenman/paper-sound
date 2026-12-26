@@ -3,9 +3,8 @@
 paper-sound prints audio onto an ordinary sheet of paper with an ordinary
 office printer, and gets it back with an ordinary flatbed scanner. An A4 sheet
 at 600 dpi holds two minutes at 6780 Hz. This is the story of how it got there,
-told mostly through the things that didn't work. The full lab journal, 34
-entries with every number, is `LAB.ru.md` (in Russian); this is the English
-digest.
+told mostly through the things that didn't work. It is a digest of
+a working journal kept in Russian, which is not published.
 
 Every number below uses one metric: the correlation `r` between what was
 printed and what came back, expressed as `dB = 10·log10(r² / (1 − r²))`. Numbers

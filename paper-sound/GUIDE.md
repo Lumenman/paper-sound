@@ -79,7 +79,7 @@ an ordinary second. They carry what the sheet cannot otherwise say:
 
 - **time.** A scanner does not advance exactly one row per row; the carriage
   ripples, and that ripple is shared by every lane. The clocks measure it and
-  subtract it, worth +3.9 to +14.4 dB on the sheets here;
+  subtract it, worth +4.0 to +14.3 dB on the sheets here;
 - **speed.** How many rows went to a sample (the `--rows` option, §4);
 - **which way up the sheet lay on the glass.** The two clocks are printed at
   different periods (32 and 20 samples a cycle), and if they read back in the
@@ -134,7 +134,8 @@ Ready-made chains for speech sit alongside: `prep.bat`, `prep2.bat`,
 factor targets.
 
 Do not lift the top further than `prep.bat` does. A pre-emphasis fitted to the
-roll-off measured off a scan came in 1.24 dB behind it on paper (LAB §23.8):
+roll-off measured off a scan bought nothing on paper at one row a sample
+(+0.2 dB, one scan each) and cost voice 1.2 to 1.7 dB at two (LAB §39):
 the carrier's top is not attenuated but saturated, because the stroke cannot
 travel far enough between rows, and `+4 at 2600` sits exactly on the knee. If
 you try another equaliser, score the sheet against the same chain without it,
@@ -234,21 +235,21 @@ scanned at. STROKE 8 and --pitch 77 would keep the sheet the size it is at 600 d
 
 **About `--rows`.** Each sample is drawn over N rows: the ink's slope per row
 is N times smaller, and the sheet holds N times less sound. Measured on two
-printers and three recordings (`LAB.ru.md`, §34), dB over `--rows 1`:
+printers and three recordings (`LAB.ru.md`, §39), dB over `--rows 1`:
 
 ```
               voice          harpsichord    an A4 holds
---rows 2      +2.3…+3.6      +4.4…+4.5      60 s
---rows 3      +3.4…+5.9      +5.2…+7.0      40 s
---rows 4      +3.0…+5.5      +6.9…+8.3      30 s
+--rows 2      +2.9…+3.6      +4.3…+5.0      60 s
+--rows 3      +3.8…+5.2      +6.2…+7.6      40 s
+--rows 4      +4.1…+5.1      +7.3…+8.1      30 s
 ```
 
-The low end of the range is mostly the laser, which printed at 95.2%.
+Each recording is scored at its own lag.
 
-**Speech: `--rows 2`.** A third row gives voice −0.2…+2.6 dB more, +1.3 on
+**Speech: `--rows 2`.** A third row gives voice +0.7…+2.3 dB more, +1.4 on
 average, and costs 20 s of the sheet; a fourth gives it nothing. **Music with
-treble: `--rows 3`**, which gives the harpsichord another +0.8…+2.6 dB, and
-`--rows 4` adds +1.3…+1.7 on top for 10 s more of the sheet.
+treble: `--rows 3`**, which gives the harpsichord another +1.9…+2.6 dB, and
+`--rows 4` adds +0.5…+1.1 on top for 10 s more of the sheet.
 
 The clocks carry 1 and 2 themselves, and `read` asks for no flag for them.
 **3 and 4 are read only with the same `--rows`**: a clock's period in rows on a
@@ -291,9 +292,9 @@ Lay the sheet against the guide. Skew is cheap now (the grid is cut along the
 sheet's own lean), but the sheet still has to fit on the glass entirely.
 
 **Three scans instead of one.** Scans of the same sheet, with the same
-settings, minutes apart, spread here by **0.6 dB** at the median and up
-to 1.7 (before the scorer aligned to a fraction of a sample, LAB 29.10, it
-looked like 2 dB and more). Anything smaller than that is a conversation about
+settings, minutes apart, spread here by **0.1 dB** at the median and up
+to 1.1 (before the scorer aligned to a fraction of a sample and the reader
+followed the page's bow, LAB 29.10 and 38, it looked like 2 dB and more). Anything smaller than that is a conversation about
 the scanner, not about the format. So when you
 measure something seriously, scan the sheet three times, lifting it and laying
 it down again between scans, and compare medians (`bench.py --same`, §8).
@@ -361,7 +362,7 @@ The last argument is the wav that was printed; everything before it is scans in
 playing order. It prints one line:
 
 ```
-sheet.png   r=0.9711  lanes  59 at 6575 Hz  2 clocks  median 0.9712  below 0.5:   1/58  worst 0.28 0.87 0.88
+sheet.png   r=0.9705  lanes  59 at 6575 Hz  2 clocks  median 0.9714  below 0.5:   1/58  worst 0.28 0.88 0.88
             below 0.5 at second 1
 ```
 
@@ -381,14 +382,14 @@ sheet.png   r=0.9711  lanes  59 at 6575 Hz  2 clocks  median 0.9712  below 0.5: 
 **r > 0.999**, that is above 27 dB (35.8 here) at `--rows 1`,
 and 18–25 dB at `--rows 2` to `4`. Less means the reader is
 broken, not the paper. Printed and scanned: **0.92…0.985, that is 7.4…15.2 dB**;
-speech on the good sheets here reads 11–12 dB, and 13.6–15.2 at `--rows 2`. The
+speech on the good sheets here reads 11–12 dB, and 13.8–15.2 at `--rows 2`. The
 difference between sheets is the scanner, not the format. **Below 0.85
 (4.2 dB) there is something to look for**, and the warnings in §7 are where to
 start.
 
 **`--same`** says this is one sheet scanned several times, and adds the median
 and the spread. Use it before you believe some change improved anything: the
-spread between scans of one sheet is 0.6 dB here at the median, up to 1.7.
+spread between scans of one sheet is 0.1 dB here at the median, up to 1.1.
 
 ### The other instruments
 
@@ -576,10 +577,10 @@ and orientation is lost silently.
 
 **Can I print an "error map" as a second set of curves, to read more
 accurately?** Measured: the error repeats between scans of one sheet at
-ρ ≈ 0.40…0.81, and a perfect map would give about +1.9 dB of median for half
-the sheet. Averaging four scans of the sheet gets to +1.5 dB of that
+ρ ≈ 0.48…0.83, and a perfect map would give about +1.6 dB of median for half
+the sheet. Averaging four scans of the sheet gets to +1.1 dB of that
 (`diversity.py`). Exactly the same half sheet buys `--rows 2`, which gives
-+2.3 to +3.6 dB on the voice and needs neither a second pass nor a tie to the
++2.9 to +3.6 dB on the voice and needs neither a second pass nor a tie to the
 scanner.
 
 **Why does the read sound quieter or louder than the original?** It is

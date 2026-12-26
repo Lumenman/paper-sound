@@ -95,26 +95,29 @@ medians are compared (`bench.py --same`).
 
 Most of that spread was the bench again. It aligned to whole samples only, and
 half a sample left over costs up to 2.4 dB. Aligned to a fraction of a sample,
-scans of one sheet differ by 0.6 dB at the median and 1.7 at most.
+scans of one sheet differed by 0.6 dB at the median and 1.7 at most. Most of
+what was left was the page's bow, which each scan flattens differently: with the
+reader following it, 0.1 dB at the median and 1.1 at most.
 
 ## Paper area: rows beat nothing, width beats rows
 
 Doubling the rows per sample (`--rows 2`) halves how far the stroke has to
-travel from one row to the next. On paper it buys **+1.8 to +3.0 dB**
+travel from one row to the next. On paper it buys **+2.4 to +2.6 dB**
 on three printers, for half the sheet. Halving the lane
-width costs **−3.7 dB** (one scan each). The format sits just above the knee of that curve:
+width costs **−4.1 dB** (one scan each). The format sits just above the knee of that curve:
 squeezing it is expensive, widening it is cheap but not free.
 
 Doubling the lane width instead of the rows, for the same amount of paper,
-was predicted to give +3 dB. On paper the wide sheet reads 1.3 dB *worse*,
-but that is one scan of each, inside the largest scan-to-scan spread, so it
-counts as not measured at all.
+was predicted to give +3 dB. On paper the wide sheet reads 0.2 dB better,
+one scan of each, so the +3 is not there.
 
 ## The top end is saturated, not rolled off
 
 The read loses treble, so the obvious fix is pre-emphasis. A pre-emphasis curve
 was fitted to the loss measured off a scan, printed next to the old one that
-had been tuned by ear, and lost by **1.24 dB**.
+had been tuned by ear, and lost by **1.24 dB**. (That gap was the bow of its
+page: read with the bow followed, the two are level at one row a sample, and the
+stronger curve loses 1.2 to 1.7 dB on voice at two. Nothing gained either way.)
 
 The spectra said why. In the 800–1200 Hz band, a 0.43 dB difference in what was
 printed came back as 0.35 dB: linear, everything passes. At 2400–2800 Hz,
@@ -139,7 +142,7 @@ pixels share the ink. So:
   prints lose nothing even at 32/255, so it depends on how dark the ink came out.
 - **Sharpening is worse.** A second flatbed read the same sheets at
   **−19.8 dB** where the first scanner gave −3.95, and at −1.5 dB where the
-  first gave +11.9. (The second of those reads at +12.7 dB since the clocks
+  first gave +11.9. (The second of those reads at +13.9 dB since the clocks
   time every lane; the first is still lost.) The sheet itself caught it: a 4 px stroke can only get
   *wider* on its way through toner and glass (six good scans measure 4.32 to
   4.59 px), and this scanner returned **3.2 px**. Something was steepening the
@@ -172,7 +175,7 @@ down the page at **1.10 to 1.44 px**. No available hardware gets anywhere near
 
 That same blur turns out to be the format's biggest single loss. A sheet that
 never leaves the computer reads at **35.8 dB**; speech on paper reads at
-**11 to 12 dB**, and at **13.6 to 15.2 dB** with two rows a sample. About 17 dB of that gap is vertical print and scan blur, confirmed
+**11 to 12 dB**, and at **13.8 to 15.2 dB** with two rows a sample. About 17 dB of that gap is vertical print and scan blur, confirmed
 on all four printer/scanner pairs, and only a different class of printer would
 remove it.
 
@@ -229,7 +232,7 @@ its own.
 - **The scanner's whine** is handled at listening time, not in the reader.
 - **The reader has one live knob, `--aperture`**: the width of the centroid
   window. At one row a sample, 3 px instead of the default 8 costs 7 dB on
-  paper; at two rows, 16 px costs 1.6 to 1.9. No printed sheet beats the default
+  paper; at two rows, 16 px costs 1.7. No printed sheet beats the default
   by more than 0.2 dB, so it stays.
 - **The next sheets** went to a new laser printer and an inkjet, scanned three
   times each on a new scanner. The template fit lost on all twelve scans, worse

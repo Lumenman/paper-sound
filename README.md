@@ -81,10 +81,11 @@ Measured on three sheets differing only in how much top was printed: at 2600 Hz
 −0.2, while below 1200 Hz the same sheets pass their differences through one for
 one. Pre-emphasis buys the first few dB and nothing after — `prep.bat`'s `+4` at
 2600 Hz was chosen by ear and sits on the knee; a stronger lift, fitted to the
-measured loss, came in 1.24 dB behind it on paper.
+measured loss, came in level with it on paper at one row a sample (+0.2 dB,
+one scan each) and 1.2 to 1.7 dB behind it on voice at two.
 
 What does buy top is `--rows 2`. It halves the step per row for the same audio,
-which lifts the ceiling by 6 dB; its measured **+1.8 to +3.0 dB** had no
+which lifts the ceiling by 6 dB; its measured **+2.4 to +2.6 dB** had no
 explanation until this, and the two-row sheet here loses half as much at 2600 Hz as the
 one-row sheets do. Lifting the top on **read** buys nothing at all — the paper's
 noise is in the same band as the signal, measured at −0.11 dB on one sheet and
@@ -113,7 +114,7 @@ is worth trying both: on the flatbed here the greyscale mode tops out at 151 of
 255 between paper and ink while the colour mode reaches 219 in luma and 254 in
 red, and that range is the partial-coverage edge the sub-pixel position lives
 in. A colour scan gives up a quarter of a dB at most to the luma mix (on one
-colour scan here blue alone reads 0.24 dB better, red 0.08 worse) and three
+colour scan here blue alone reads 0.2 dB better, red 0.1 worse) and three
 times the file; and on four grey scans here the three
 channels came back byte-identical, so it costs nothing at all to hand this
 program a colour file.
@@ -142,8 +143,8 @@ comes back innocent -- and what gives it away instead is the stroke, because the
 sheet prints a known width. Ink on paper only ever spreads: a 4 px stroke comes
 back 4.32 to 4.59 px on the six scans here that read well, and 4.00 exactly on a
 sheet that never met a printer. Two scans from one flatbed read **3.2 px**,
-which paper cannot do: the one-row sheet is lost at 0.07, and the two-row one
-read 0.64 until the clocks timed every lane and reads 0.97 now. `read` says so:
+which paper cannot do: the one-row sheet is lost at 0.06, and the two-row one
+read 0.64 until the clocks timed every lane and reads 0.98 now. `read` says so:
 
 ```
 sheet.png: the stroke measures 3.2 px where it was printed 4.0, and ink on
@@ -172,10 +173,10 @@ scans disagree about which one matters. Four of them:
 
 | scan | leans by | raw read | + skew estimate | + clocks | **skew is worth** | **the clocks are worth** |
 |---|---|---|---|---|---|---|
-| `01.png` | 3.8 px | 5.2 dB | 5.3 dB | 11.3 dB | **+0.1 dB** | **+6.0 dB** |
-| `scan_rows1.png` | 8.4 px | −2.6 dB | −2.3 dB | 12.1 dB | **+0.3 dB** | **+14.4 dB** |
-| `sheetB_scan.png` | 31.9 px | −0.5 dB | 4.4 dB | 12.2 dB | **+4.9 dB** | **+7.8 dB** |
-| `sheetD_scan3.png` | 32.8 px | −5.3 dB | 9.6 dB | 14.3 dB | **+14.9 dB** | **+4.7 dB** |
+| `01.png` | 3.8 px | 5.2 dB | 5.3 dB | 11.7 dB | **+0.1 dB** | **+6.4 dB** |
+| `scan_rows1.png` | 8.4 px | −2.6 dB | −2.3 dB | 12.0 dB | **+0.3 dB** | **+14.3 dB** |
+| `sheetB_scan.png` | 31.9 px | −0.5 dB | 4.4 dB | 12.1 dB | **+4.9 dB** | **+7.7 dB** |
+| `sheetD_scan3.png` | 32.8 px | −5.4 dB | 8.9 dB | 14.4 dB | **+14.3 dB** | **+5.5 dB** |
 
 None of these is a property of this reader. Each correction is worth exactly as much of its
 own defect as the sheet happened to carry, and neither defect is knowable before
@@ -184,8 +185,8 @@ the sheet is on the platen.
 So read the table as insurance rather than as gain. The premium is fixed and
 small — the skew estimate costs nothing and needs no mark on the page, the
 clocks cost two lanes, 1.6% of the sheet — and the payout is whatever that day's
-scan happened to need. On the thirteen scans that runs from 0.1 dB to 14.9 dB
-for the skew and from 3.9 dB to 14.4 dB for the clocks. Keeping both is justified by the worst sheet, not by the average.
+scan happened to need. On the thirteen scans that runs from 0.1 dB to 14.3 dB
+for the skew and from 4.0 dB to 14.3 dB for the clocks. Keeping both is justified by the worst sheet, not by the average.
 
 **The skew estimate** is one line fitted to the mean of every lane's centroid:
 each lane holds a different second, so content cancels as the square root of the
@@ -205,7 +206,7 @@ across the left clock's lane against +1.63 across the right. A carriage rippling
 vertically cannot do that; the sheet's own geometry can. So each lane is timed
 off its own point on the line between the two, which needs no choice about which
 end to trust. The average is not an option: timed off it, `sheetB_scan.png` reads
-−3.5 dB instead of 12.2.
+−3.5 dB instead of 12.1.
 
 ## Options
 
@@ -219,11 +220,11 @@ end to trust. The average is not an option: timed off it, `sheetB_scan.png` read
 | `--dpi` | `600` | print resolution — and therefore the sample rate, since the printable height in pixels is it |
 | `--margin-mm` | `5` | paper the printer cannot reach, per edge |
 | `--pitch` | `38.7` | lane pitch in px, 1.64 mm at 600 dpi. Sets how many seconds a sheet holds: 120 on A4 at the defaults. Under 9 px the stroke has no room left to swing in, and printing refuses rather than laying the sound down inverted |
-| `--rows` | `1` | rows of paper per audio sample. At `2` the stroke moves half as far per row, a lane holds half a second, and a sheet holds half the audio: half the paper for **+1.8 to +3.0 dB** (measured on paper with this knob, medians of the scans of a two-row and a one-row sheet of the same audio: 14.0 dB against 12.2 on the old printer, 14.2 against 11.6 on an inkjet, 14.8 against 11.8 on a laser). The clocks carry the number themselves -- their period is printed in samples and comes out twice as long on paper -- so `read` needs no flag for `1` and `2`. A sheet at `3` or `4` is read with the same `--rows` given again |
+| `--rows` | `1` | rows of paper per audio sample. At `2` the stroke moves half as far per row, a lane holds half a second, and a sheet holds half the audio: half the paper for **+2.4 to +2.6 dB** (measured on paper with this knob, medians of the scans of a two-row and a one-row sheet of the same audio: 14.5 dB against 12.1 on the old printer, 14.4 against 11.7 on an inkjet, 14.4 against 11.8 on a laser). The clocks carry the number themselves -- their period is printed in samples and comes out twice as long on paper -- so `read` needs no flag for `1` and `2`. A sheet at `3` or `4` is read with the same `--rows` given again |
 | `--start` | `0.0` | seconds to skip before the first sheet |
 
 The clocks are not optional any more: their own table above prices them at
-1.6% of the sheet for 3.9–14.4 dB, and no sane run declines that.
+1.6% of the sheet for 4.0–14.3 dB, and no sane run declines that.
 
 ### `holds`
 
@@ -302,11 +303,11 @@ that were, dB:
 
 | aperture | never printed | `sheetB_scan`, rows 1 | `01`, rows 1 | `sheetD_scan1`, rows 2 | `laser_D_1`, rows 2 |
 |---|---|---|---|---|---|
-| 3 px | 10.7 | 5.5 | 4.2 | 13.4 | 14.5 |
-| 4 px | 14.4 | 9.2 | 8.1 | 13.7 | 15.1 |
-| 6 px | 24.1 | 11.9 | 11.0 | **13.7** | **15.3** |
-| **8 px** (default) | **35.8** | **12.2** | **11.3** | 13.6 | 15.2 |
-| 16 px | 27.5 | 11.9 | 11.1 | 12.0 | 13.3 |
+| 3 px | 10.7 | 5.4 | 4.3 | 13.6 | 14.0 |
+| 4 px | 14.4 | 9.2 | 8.3 | 13.9 | 14.5 |
+| 6 px | 24.1 | 11.8 | 11.4 | **14.0** | **14.6** |
+| **8 px** (default) | **35.8** | **12.1** | **11.7** | 13.8 | **14.6** |
+| 16 px | 27.5 | 11.8 | 11.4 | 12.2 | 12.9 |
 
 A wide window sees all of the stroke; a narrow one rejects the grime beside it.
 At one row the stroke moves far enough in a row to need the width, and 3 px
@@ -322,7 +323,7 @@ has to hold is the smear one row of a moving stroke leaves -- which grows with
 the lane, because the excursion does. The default is therefore
 `8 * pitch / 38.7`, with the pitch measured off the sheet itself. Optima taken
 on three geometries: **4 px at pitch 18.4, 8 at 38.7, 16-24 at 77.4.** Reading
-the wide sheet at 8 costs **5.3 dB**; on sheets at the standard pitch the rule
+the wide sheet at 8 costs **6.3 dB**; on sheets at the standard pitch the rule
 changes nothing (37.4 px asks for 7.7 px of window instead of 8, and every
 score holds to four figures). A number given on the flag is used as it stands.
 
@@ -344,19 +345,19 @@ score holds to four figures). A number given on the flag is used as it stands.
   ink block at about 3, so what is needed there is a bigger scanner and not a
   different algorithm. The same edge measurement AIMS the drift estimate's
   first pass, with a fit per strip of rows on top; on paper that is worth
-  -0.04 to +0.1 dB on seven scans and +1.3 dB on `sheetD_scan3`, and what it is really for is the sheet at 40 px of shear, which
+  -0.04 to +0.1 dB on seven scans and +1.4 dB on `sheetD_scan3`, and what it is really for is the sheet at 40 px of shear, which
   read back at 0.27 before it and 1.0000 after.
 - **The two clocks disagree by a slope**, as above. Riding the line between them
   handles it; what is left is the shared wiggle.
 - **Some of the carrier's headroom is still unspent.** A sheet that never left
   the computer reads back at **35.8 dB**; ordinary speech on paper reads at **11 to 12**, and at
-  **13.6 to 15.2** at `--rows 2`. Some
+  **13.8 to 15.2** at `--rows 2`. Some
   twenty decibels go between the printer and the glass, and this much of them
   now has a name. **Already won back** by the reader: carriage ripple and
-  each lane's own start, 3.9-14.4 dB (the clocks); skew, 0.1-14.9 dB (the
-  estimate); the centroid aperture, up to 5.3 dB on a sheet at a non-default pitch, which is why the window now follows
+  each lane's own start, 4.0-14.3 dB (the clocks); skew, 0.1-14.3 dB (the
+  estimate); the centroid aperture, up to 6.3 dB on a sheet at a non-default pitch, which is why the window now follows
   it. **Named but not won back:** vertical print/scan blur, measured on paper --
-  stepping around it is worth +1.8 to +3.0 dB (`--rows 2`, measured with the knob) at
+  stepping around it is worth +2.4 to +2.6 dB (`--rows 2`, measured with the knob) at
   the price of half the sheet, which makes it a cost line rather than an
   exclusion. It has now been sized as well: a cross sheet through two printers
   and two scanners puts the blur down the page between 1.10 and 1.44 px of

@@ -9,17 +9,17 @@ antennas are the scans of one sheet (add) and the lanes of one row (subtract a
 reference stroke's view of the scanner). Both only pay as far as the noise is
 independent, so this prints the correlations as well as the dB.
 
-Measured on sheetD's four old scans with the clocks timing every lane (LAB 34):
-the error of two scans of one sheet correlates at rho 0.40-0.81, so four scans
-buy +1.5 dB over the median single and no number of them more than about +1.9;
-lanes of one row share 7.6% of their error power against 1.7% by chance, so a
-perfect reference stroke would buy +0.26 dB. Timed by their own ink the scans
+Measured on sheetD's four old scans with the clocks timing every lane (LAB 39):
+the error of two scans of one sheet correlates at rho 0.48-0.83, so four scans
+buy +1.1 dB over the median single and no number of them more than about +1.6;
+lanes of one row share 8.0% of their error power against 1.7% by chance, so a
+perfect reference stroke would buy +0.28 dB. Timed by their own ink the scans
 looked more alike, rho 0.70-0.85 and +0.7 from four (LAB 29.10).
 
 Reads are brought to the wav's rate rather than the wav to each read's, since
 scans of one sheet come back at different rates (6576-6608 Hz on sheetD) and
 have to land on one grid to be averaged. It costs a single scan nothing:
-13.59 dB here, 13.60 in bench.py.
+13.83 dB here, 13.84 in bench.py.
 """
 import itertools
 import sys

@@ -9,7 +9,7 @@ header, no checksum and no metadata; a sheet is a picture of its own contents.
 
 `print --rows 2` draws each sample across two rows instead of one. The ink's
 slope per row halves, a lane holds half a second, and a sheet holds half the
-audio -- paper spent on quality, worth +1.8 to +3.0 dB measured. That is not encoded
+audio -- paper spent on quality, worth +2.4 to +2.6 dB measured. That is not encoded
 either: the clocks are printed with a period in SAMPLES, so on paper their
 period is that many rows TIMES the rows per sample, and the reader divides what
 it measures. `read` takes no flag, and a sheet printed before this existed
@@ -37,19 +37,19 @@ upside-down scan turns itself -- see pilot_retime().
 
 Two corrections, then: the clocks, and the skew estimate in read_curves_page().
 Do not read a single number for either as a property of this reader. Measured
-the same way on thirteen scans, these four among them (LAB 34):
+the same way on thirteen scans, these four among them (LAB 39):
 
                       skew estimate   clocks      how the sheet lay
-    01.png               +0.1 dB       +6.0 dB     3.8 px of skew
-    scan_rows1.png       +0.3 dB      +14.4 dB     8.4 px
-    sheetB_scan.png      +4.9 dB       +7.8 dB    31.9 px
-    sheetD_scan3.png    +14.9 dB       +4.7 dB    32.8 px
+    01.png               +0.1 dB       +6.4 dB     3.8 px of skew
+    scan_rows1.png       +0.3 dB      +14.3 dB     8.4 px
+    sheetB_scan.png      +4.9 dB       +7.7 dB    31.9 px
+    sheetD_scan3.png    +14.3 dB       +5.5 dB    32.8 px
 
 Opposite answers, for a mechanical reason: each correction is worth exactly as
 much of its own defect as that sheet happened to carry, and neither defect is
 knowable until the sheet is on the platen. They are insurance at a fixed
 premium -- nothing for the skew, two lanes for the clocks -- against a payout
-that has run from 0.1 to 14.9 dB for the skew and from 3.9 to 14.4 for the
+that has run from 0.1 to 14.3 dB for the skew and from 4.0 to 14.3 for the
 clocks. The case for keeping both is the worst sheet, not the average one.
 
 Two older sheets are named throughout this file: the crooked one, which lay
@@ -100,8 +100,8 @@ APERTURE = 2 * STROKE   # px of lane the centroid window looks at, centred on
                         # score. Wide sees all of the stroke, narrow rejects
                         # the grime beside it, dB at 3 / 8 / 16 px:
                         #   never printed         10.7   35.8   27.5
-                        #   sheetB_scan, rows 1    5.5   12.2   11.9
-                        #   sheetD_scan1, rows 2  13.4   13.6   12.0
+                        #   sheetB_scan, rows 1    5.4   12.1   11.8
+                        #   sheetD_scan1, rows 2  13.6   13.8   12.2
                         # No printed sheet here beats 8 by more than 0.2 dB.
 
 BASELINE = 331  # samples of moving average subtracted. Measured, that is
@@ -428,16 +428,16 @@ def lane_drift(ink, lanes, span, narrow=APERTURE, sticky=STICKY, strips=STRIPS):
     though not much. Measured on paper, r against the audio that was printed:
 
         sheet          one line   aimed, per strip
-        sheetB_scan     0.9705         0.9711
-        sheetC_scan     0.9618         0.9618
-        sheetD_scan1    0.9790         0.9789
-        sheetD_scan2    0.9794         0.9798
-        sheetD_scan3    0.9755         0.9818
-        sheetD_scan4    0.9841         0.9843
-        01.png          0.9644         0.9646
-        02.png          0.9214         0.9230
+        sheetB_scan     0.9699         0.9705
+        sheetC_scan     0.9717         0.9721
+        sheetD_scan1    0.9802         0.9800
+        sheetD_scan2    0.9829         0.9833
+        sheetD_scan3    0.9761         0.9824
+        sheetD_scan4    0.9844         0.9845
+        01.png          0.9674         0.9678
+        02.png          0.9209         0.9225
 
-    The largest move is sheetD_scan3's 0.0063, which is 1.3 dB, and the aim
+    The largest move is sheetD_scan3's 0.0063, which is 1.4 dB, and the aim
     carries nearly all of it; everywhere else it is 0.1 dB or less, and on 02
     and sheetB_scan the strips carry it. Strips of 4, 8 and 16 land within
     0.0002 of each other on the three sheets tried, so the count is not a knob
@@ -559,7 +559,7 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     0.12 dB worse than the segmentation below. There is nothing there to win.
 
     What this estimate is worth is a property of the sheet, not of the reader.
-    Leaving the skew alone costs 14.9 dB on sheetD_scan3, which lay 32.8 px
+    Leaving the skew alone costs 14.3 dB on sheetD_scan3, which lay 32.8 px
     crooked, and 0.1 dB on 01.png, which lay 3.8 px crooked. It
     is worth as much skew as there is, which is not knowable until the sheet is
     on the platen -- so it is kept for the worst sheet, not for the average
@@ -573,7 +573,7 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     # and what it has to hold is the smear one row of a moving stroke leaves --
     # which scales with the lane, because the excursion does. Measured on three
     # geometries: the optimum is 4 px at pitch 18.4, 8 at 38.7 and 16-24 at
-    # 77.4, and reading the 77.4 sheet at 8 costs 5.3 dB. On the sheets that
+    # 77.4, and reading the 77.4 sheet at 8 costs 6.3 dB. On the sheets that
     # were already here it changes nothing worth the name -- 37.4 px of pitch
     # asks for 7.7 px of window instead of 8, and every score holds to four
     # figures.
@@ -989,7 +989,7 @@ def do_print(args):
     # per row at 2. Nothing else in the layout knows about it.
     rows = int(getattr(args, "rows", 1) or 1)
     # Not on the command line: the project's own table prices the clocks at
-    # 1.6% of the sheet for 3.9-14.4 dB, so there is no sane reason to decline
+    # 1.6% of the sheet for 4.0-14.3 dB, so there is no sane reason to decline
     # them. The selftest still prints clockless sheets through here.
     secs, rate, edge, pilot = capacity(args.paper, args.dpi, args.margin_mm,
                                        pitch, rows,
@@ -2082,7 +2082,7 @@ def selftest():
 
     # A sheet rendered with a skew drawn into it, which is now the reader's own
     # problem: nothing on the page says how crooked it is. What finding it is
-    # worth depends on the sheet -- 14.9 dB on sheetD_scan3 at 32.8 px of
+    # worth depends on the sheet -- 14.3 dB on sheetD_scan3 at 32.8 px of
     # skew, 0.1 dB on 01.png at 3.8 px -- so this checks the
     # mechanism at a skew that makes it matter rather than at a typical one.
     #

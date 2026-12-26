@@ -1358,14 +1358,16 @@ def thin(song, sr, rows):
     """
     if rows < 2:
         return song
-    # `keep` is a floor, and on an odd scan that throws away half a sample of
-    # TIME from every lane. Kept at the sheet's own rate the read then runs
-    # short by half a sample a lane -- 59 samples across a sheet of 118, which
-    # is inaudible and fatal to any score taken at one lag. The samples are
-    # right; the rate is what has to follow them, and do_read takes it from
-    # here as `(sr // rows) * rows`.
-    filtered = lowpass(song, 1 / rows)
+    # `keep` is a floor, so on a scan whose lanes are not a whole number of
+    # samples tall the rows left over are not dropped but shared out: the read
+    # is first resampled to lanes that are. Dropped, they skew time inside every
+    # lane by up to half a sample at two rows and jump back at the join, and
+    # whether they did hung on how the sheet lay on the glass (LAB 37).
+    # Callers take the rate as `(sr // rows) * rows`.
     keep = sr // rows
+    if sr % rows:
+        song, sr = to_rate(song, sr, keep * rows), keep * rows
+    filtered = lowpass(song, 1 / rows)
     return np.concatenate([filtered[k * sr:k * sr + keep * rows:rows]
                            for k in range(len(song) // sr)])
 
@@ -1622,8 +1624,8 @@ def do_read(args):
         lane = sr // nrows           # samples a lane holds, for the declick
         # A lane holds `lane` samples and lasts 1/nrows of a second, so this is
         # the rate whatever the scan's ink height came back as. At one row a
-        # sample it is sr unchanged; at two it drops the odd row rather than
-        # letting the read run half a sample short every lane.
+        # sample it is sr unchanged; at two, thin() has already spread an odd
+        # row over the lane.
         sr = lane * nrows
         if rate is None:
             rate = sr
@@ -1693,6 +1695,17 @@ def selftest():
         r, _, _ = align(np.fft.irfft(spec * np.exp(-2j * np.pi * f * late),
                                      len(sig)), sig)
         assert r > 0.999, f"a read {late} samples late aligned at r={r:.4f}"
+
+    # A lane whose rows do not divide by the rows per sample still lasts what
+    # it lasts: a tone has to come back in step from its first sample to its
+    # last, not drift inside every lane and jump back at the join.
+    for tall, per in ((601, 2), (601, 3), (602, 3), (603, 4)):
+        got = thin(np.sin(2 * np.pi * 40 * np.arange(20 * tall) / tall), tall, per)
+        n = tall // per
+        off = got - np.sin(2 * np.pi * 40 * np.arange(20 * n) / n)
+        assert np.abs(off[50:-50]).max() < 0.02, (
+            f"a lane of {tall} rows at {per} a sample lost its time: "
+            f"{np.abs(off[50:-50]).max():.2f} off")
 
     # And a clip SHORTER than the kernel that filters it, which is the one
     # length numpy's "same" does not mean: it returns max(len(x), len(h)), so

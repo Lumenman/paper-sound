@@ -129,8 +129,9 @@ PILOT_END = 20  # the last clock's cycle -- deliberately not PILOT. A sheet is
 CLOCK_MISS = 0.02  # how far the two clocks may be, together, from the height of
                 # the lanes before their time is not used. The worst of 61
                 # scans here is at 0.0026
-BOW = 3         # rows the lanes' ends may bow across the page before the bow is
-                # followed. Sheets here are under 2.7 or over 7
+BOW = 0.75      # how much of the bow in the lanes' ends to believe. The ends of
+                # a page bend more than its middle, and time is a straight line
+                # between them. Flat from 0.6 to 0.9 on 48 scans, 5 printers
 PILOT_AMP = 0.5 # a clock's excursion, as a fraction of the lane's full swing
 ROWS = (1, 2, 3, 4)  # rows per sample a sheet may carry -- see `print --rows`
 CLOCK_ROWS = (1, 2)  # the ones the clocks are asked to tell apart unaided. A
@@ -617,11 +618,22 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     clocked = None
     if timed is not None and tracks[0] is not None and tracks[-1] is not None:
         # The page row each lane starts on: the same crop, no aperture passes.
-        starts = [None if t is None else
-                  lane_centroid(ink, b[0], b[1], span, drift, 0, sticky,
-                                absolute=True)[0][0]
-                  for b, t in zip(lanes, tracks)]
-        clocked = clock_rows(tracks, starts, [b[1] for b in lanes], sr)
+        starts, ends_at = [], []
+        for b, t in zip(lanes, tracks):
+            if t is None:
+                starts.append(None)
+                ends_at.append((np.nan, np.nan))
+                continue
+            rows, col = lane_centroid(ink, b[0], b[1], span, drift, 0, sticky,
+                                      absolute=True)
+            starts.append(rows[0])
+            # Lane-wide columns lean on the neighbours; the track does not, and
+            # lacks only where its lane is, which their difference says.
+            off = col - t
+            col = t + np.interp(np.arange(len(t)), [100, len(t) - 101],
+                                [np.median(off[:200]), np.median(off[-200:])])
+            ends_at.append(ink_ends(ink, rows[0], col))
+        clocked = clock_rows(tracks, starts, [b[1] for b in lanes], sr, ends_at)
     if clocked:
         timed.append(clocked[1])
 
@@ -1237,7 +1249,34 @@ def fit_edge(x, v, deg):
     return fit
 
 
-def clock_rows(tracks, starts, x, sr):
+def ink_ends(ink, first, col, reach=14, half=5):
+    """The rows a lane's ink begins and ends on, to a fraction, NaN if torn.
+
+    `first` is the page row the lane was cut from and `col` the stroke's column
+    in each row after it. Where a lane's ink counts as begun is the first row
+    with any of it, which a speck or a faint row moves by a row or two; where
+    the stroke reaches half of its own ink moves by neither, and two scans of
+    one sheet agree on it to 0.2 of a row.
+    """
+    out = []
+    for step, at in ((1, 0), (-1, len(col) - 1)):
+        k = at + step * np.arange(-reach, 28)     # from off the ink, inwards
+        c = np.round(col[np.clip(k, 0, len(col) - 1)]).astype(int)
+        y = first + k
+        dark = np.zeros(len(k))                   # past the crop is paper
+        for j in np.flatnonzero((y >= 0) & (y < len(ink))):
+            dark[j] = ink[y[j], max(c[j] - half, 0):max(c[j] + half + 1, 0)].sum()
+        level = np.median(dark[reach + 8:]) / 2
+        up = np.flatnonzero((dark[:-1] < level) & (dark[1:] >= level))
+        if not len(up):
+            out.append(np.nan)
+            continue
+        j = up[0]
+        out.append(y[j] + step * (level - dark[j]) / (dark[j + 1] - dark[j]))
+    return out
+
+
+def clock_rows(tracks, starts, x, sr, ends_at):
     """Which rows of each lane hold its samples, by the two clocks alone.
 
     -> (a function: lane number -> sr rows, counted from the lane's own first;
@@ -1251,7 +1290,8 @@ def clock_rows(tracks, starts, x, sr):
     row of every sample at its own edge of the page, and a lane in between sits
     in between. 61 scans: +1.2 dB in the median, LAB 33.
 
-    `starts` is the page row each track begins on, `x` where its lane lies.
+    `starts` is the page row each track begins on, `x` where its lane lies,
+    `ends_at` the (first, last) row of its ink from ink_ends().
     """
     for m in (None, *(r for r in ROWS if r not in CLOCK_ROWS)):
         bins = [pilot_bin(tracks[e], rows=m) if tracks[e] is not None else None
@@ -1293,15 +1333,19 @@ def clock_rows(tracks, starts, x, sr):
         ends.append(np.interp(zero + g * n, np.maximum.accumulate(cycles), rows))
         ripple.append(ends[-1] - np.polyval(np.polyfit(g, ends[-1], 1), g))
 
-    # Two clocks make a straight line and some printers do not draw one: the
-    # ends of the lanes bow by 7 to 8 rows across the page on one laser here.
-    # On every other sheet the bow is under 3, and there following it is noise.
-    bow = []
-    for v, line in ((first, [e[0] for e in ends]),
-                    (last, [e[-1] for e in ends])):
-        b = fit_edge(at[live], v - (line[0] + (line[1] - line[0]) * at[live]), 2)
-        bow.append(np.interp(at, at[live], b - (b[0] + (b[-1] - b[0]) * at[live])))
-    bow = np.array(bow) * (np.abs(bow).max() > BOW)
+    # Two clocks make a straight line and printers do not draw one: the ends of
+    # the lanes bow across the page, by 7 to 8 rows on one laser here and by 1
+    # to 2 on the rest, and seldom alike at the top and the bottom -- so time
+    # slopes inside every lane away from the clocks. LAB 38.
+    bow = np.zeros((2, len(at)))
+    for k, v in enumerate(np.array(ends_at, float).T):
+        ok = np.isfinite(v)
+        if ok.sum() > len(v) / 2:
+            v, u = v[ok], at[ok]
+            line = np.polyval(np.polyfit([0, 1], [e[-k] for e in ends], 1), u)
+            b = fit_edge(u, v - line, 2)
+            b -= b[0] + (b[-1] - b[0]) * (u - u[0]) / (u[-1] - u[0])
+            bow[k] = BOW * np.interp(at, u, b)
 
     def rows_of(i):
         return ((1 - at[i]) * ends[0] + at[i] * ends[1]
@@ -1867,19 +1911,30 @@ def selftest():
     down = np.round(8 * (1 - x * x)).astype(int)
     bowed = page[np.clip(np.arange(h)[:, None] - down, 0, h - 1), np.arange(len(x))]
     bowed = bowed[i] * (1 - f) + bowed[i + 1] * f
+    # And by 2.5 rows at the foot of the page only, as the rest do it: small,
+    # but it slopes time inside the lanes. Unfollowed it reads 0.968.
+    y = np.arange(h)[:, None] - 2.5 * (1 - x * x) * np.arange(h)[:, None] / h
+    j = np.clip(y.astype(int), 0, h - 2)
+    foot = page[j, np.arange(len(x))] * (1 - y + j) + page[j + 1, np.arange(len(x))] * (y - j)
+    # The end of a stroke to a fraction of a row, with a speck off the end of it.
+    stub = np.zeros((90, 30))
+    stub[20:70, 12:17] = 200
+    stub[19, 12:17], stub[15, 13] = 50, 200
+    a, b = ink_ends(stub, 17, np.full(56, 14.0))
+    assert abs(a - 19.33) < 0.01 and abs(b - 69.5) < 0.01, f"stroke ends at {a:.2f}, {b:.2f}"
     # Compared at no lag, so that a sheet timed a row out is caught: align()
     # would forgive it. Only the bow gets it, being a delay by nature. By their
     # own ink the torn pair read 0.980, and the bow unfollowed reads 0.79.
     for what, sheet, floor in (
             ("rippled", warped, 0.982), ("turned", warped[::-1, ::-1], 0.982),
             ("torn", torn, 0.982), ("torn, turned", torn[::-1, ::-1], 0.982),
-            ("bowed", bowed, 0.9)):
+            ("bowed", bowed, 0.9), ("foot-bowed", foot, 0.98)):
         timed = []
         with contextlib.redirect_stdout(_io.StringIO()):
             raw = read_curves_page(sheet, sr=rate, timed=timed)
             raw = highpass(pilot_retime(*raw, timed=timed)[0], 31)
         ref = highpass(want, 31)
-        rt = (align(raw, ref)[0] if what == "bowed"
+        rt = (align(raw, ref)[0] if "bowed" in what
               else np.corrcoef(raw, ref)[0, 1])
         assert timed and rt > floor, (
             f"a {what} sheet timed by its clocks reads {rt:.4f}, want {floor}; "

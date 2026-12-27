@@ -1452,6 +1452,23 @@ def thin(song, sr, rows):
                            for k in range(len(song) // sr)])
 
 
+def level(song, sr, win=BASELINE):
+    """Take each lane's own slow wander off, `win` rows wide, before the join.
+
+    A lane is read a fraction of a pixel to one side of its neighbour, and
+    highpass() on the joined signal averages across that step: it leaves half
+    of it on either side, dying out over half a window. So the average is cut
+    short at the lane's own ends. One scan of each of 62 sheets of paper: every one
+    gains, 0.03 to 0.71 dB. A window of 201 gains 0.03 more and takes 4 dB off
+    a 40 Hz bass, which this one leaves alone.
+    """
+    win = min(win, sr) | 1
+    bell = np.hanning(win + 2)[1:-1]
+    mean = lambda x: np.convolve(x, bell)[win // 2:win // 2 + sr]
+    full = mean(np.ones(sr))
+    return np.concatenate([x - mean(x) / full for x in song.reshape(-1, sr)])
+
+
 def clock_order(rates, verb):
     """Which way up the sheet lay, from what its two end clocks read back.
 
@@ -1527,6 +1544,7 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
     clock, with no choice made about which end to trust.
     """
     if not pilot or len(song) < 3 * sr:
+        song = level(song, sr, BASELINE * (rows or 1))
         return thin(song, sr, rows or 1), n, [], False, rows or 1
     def ends(song):
         last = len(song) // sr - 1
@@ -1560,6 +1578,7 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
         got = ends(song)                 # the same clocks, in the sheet's frame
     js = [j for _, j, _, _ in got]
     if not js:
+        song = level(song, sr, BASELINE * (rows or 1))
         return thin(song, sr, rows or 1), n, js, turned, rows or 1
     if len(js) == 1:
         # One clock is the sheet saying something went wrong at the other end,
@@ -1610,6 +1629,7 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
               f"If the sheet is that, say --rows {max(said)}; one printed "
               f"with --rows 3 or 4 reads like this too, and needs it said")
     rows = measured if rows is None else rows
+    song = level(song, sr, BASELINE * rows)
     return thin(song, sr, rows), n - len(js), js, turned, rows
 
 
@@ -1767,6 +1787,14 @@ def selftest():
     assert abs(np.sqrt(2) * top.std() - 1) < 0.01, (
         f"2 kHz came through 4800 -> 4650 Hz at {np.sqrt(2) * top.std():.2f}")
 
+    # Lanes read a little to one side of each other: what is left of the steps
+    # at the joins, against highpass() alone, which spreads them.
+    t = np.arange(8 * 2000)
+    tone = np.sin(2 * np.pi * t / 37.3)
+    steps = tone + np.repeat([0.3, -0.4, 0.1, 0.5, -0.2, 0.0, -0.5, 0.3], 2000)
+    off = [np.std((highpass(x, BASELINE) - tone)[1000:-1000])
+           for x in (steps, level(steps, 2000))]
+    assert off[1] < 0.02 < 0.05 < off[0], f"steps between lanes left {off}"
     # The scorer's lag, whole and fractional and either way round: a read late
     # by 2.44 samples must score as the read it is, not as half a sample of
     # noise on top of it.

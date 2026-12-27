@@ -62,7 +62,7 @@ What to expect. A full sheet straight out of `print`, never on paper, reads
 back at r > 0.999 at one row a sample and at 18-25 dB at two to four -- less than that means the reader is broken rather than the
 paper. A partial sheet scores lower for an uninteresting reason: its last lane
 is padded with silence and correlates with nothing.
-Printed and scanned, the sheets here come back at 0.92 to 0.985, and what
+Printed and scanned, the sheets here come back at 0.92 to 0.986, and what
 separates them is the scanner rather than the format: how crooked the sheet lay
 and how badly the carriage rippled that day. Below about 0.85 something is
 worth finding, and the warnings `read` prints are where to start looking --

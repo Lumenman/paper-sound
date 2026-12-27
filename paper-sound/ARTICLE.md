@@ -101,7 +101,7 @@ reader following it, 0.1 dB at the median and 1.6 at most.
 ## Paper area: rows beat nothing, width beats rows
 
 Doubling the rows per sample (`--rows 2`) halves how far the stroke has to
-travel from one row to the next. On paper it buys **+2.4 to +3.0 dB**
+travel from one row to the next. On paper it buys **+2.5 to +3.0 dB**
 on three printers, for half the sheet. Halving the lane
 width costs **−4.1 dB** (one scan each). The format sits just above the knee of that curve:
 squeezing it is expensive, widening it is cheap but not free.
@@ -173,8 +173,8 @@ down the page at **1.10 to 1.44 px**. No available hardware gets anywhere near
 0.65, so the idea is closed and the stroke stays.
 
 That same blur turns out to be the format's biggest single loss. A sheet that
-never leaves the computer reads at **35.8 dB**; speech on paper reads at
-**11 to 12 dB**, and at **13.6 to 15.3 dB** with two rows a sample. About 17 dB of that gap is vertical print and scan blur, confirmed
+never leaves the computer reads at **35.6 dB**; speech on paper reads at
+**11 to 12 dB**, and at **13.7 to 15.4 dB** with two rows a sample. About 17 dB of that gap is vertical print and scan blur, confirmed
 on all four printer/scanner pairs, and only a different class of printer would
 remove it.
 
@@ -230,6 +230,11 @@ own darkness off and measure the middle of what stays. On sheets of two rows a
 sample and up that is worth **+0.35 dB** on average over 29 sheets off one scanner,
 and none of them lost. At one row a sample it helps some printers and hurts others, so the
 reader leaves those sheets alone.
+
+The joins paid too. Each lane is read a little to one side of the next, and the
+filter for slow wander, run over the joined sound, spread that step into both.
+Taking the wander off lane by lane gains on all 62 sheets tried: 0.10 dB at one
+row a sample, 0.16 at two, 0.56 at three and four.
 
 ## What's left
 

@@ -617,9 +617,9 @@ def selftest():
     # The clocks are what the turn is read from, so a sheet without them cannot
     # test it. Bracketing the field is do_print's own arrangement.
     whole = np.concatenate([pilot_lane(sr), sig, pilot_lane(sr, PILOT_END)])
-    edges, _ = lay_out(whole, sr, n + 2, pitch, 0.0)
+    edges = lay_out(whole, sr, n + 2, pitch, 0.0)
     width = int(np.ceil(max(r.max() for _, r in edges) + pitch))
-    page = 255 - np.round(render_page(edges, pitch, width) * 255).astype(np.uint8)
+    page = 255 - np.round(render_page(edges, width) * 255).astype(np.uint8)
 
     with tempfile.TemporaryDirectory() as tmp:
         strips = {}
@@ -665,9 +665,9 @@ def selftest():
              for k in range(n)])
         whole2 = np.concatenate([pilot_lane(odd, 2 * PILOT), sig2,
                                  pilot_lane(odd, 2 * PILOT_END)])
-        edges2, _ = lay_out(whole2, odd, n + 2, pitch, 0.0)
+        edges2 = lay_out(whole2, odd, n + 2, pitch, 0.0)
         w2 = int(np.ceil(max(r.max() for _, r in edges2) + pitch))
-        two = 255 - np.round(render_page(edges2, pitch, w2) * 255).astype(np.uint8)
+        two = 255 - np.round(render_page(edges2, w2) * 255).astype(np.uint8)
         out2 = os.path.join(tmp, "two")
         os.makedirs(out2, exist_ok=True)
         Image.fromarray(two).save(os.path.join(tmp, "two.png"), dpi=(DPI, DPI))
@@ -716,8 +716,8 @@ def selftest():
         # still says two rows a sample, and it used to be warned about and
         # then ignored: the strips stayed odd because the clocks did not agree.
         one = np.concatenate([pilot_lane(odd, 2 * PILOT), sig2, sig2[:odd]])
-        e1, _ = lay_out(one, odd, n + 2, pitch, 0.0)
-        Image.fromarray(255 - np.round(render_page(e1, pitch, w2) * 255)
+        e1 = lay_out(one, odd, n + 2, pitch, 0.0)
+        Image.fromarray(255 - np.round(render_page(e1, w2) * 255)
                         .astype(np.uint8)).save(os.path.join(tmp, "one.png"),
                                                 dpi=(DPI, DPI))
         out4 = os.path.join(tmp, "one_clock")
@@ -735,8 +735,8 @@ def selftest():
         whole3 = np.concatenate([pilot_lane(tall, 3 * PILOT), 0.5 * np.sin(
             2 * np.pi * 5 * np.arange(n * tall) / tall),
             pilot_lane(tall, 3 * PILOT_END)])
-        e3, _ = lay_out(whole3, tall, n + 2, pitch, 0.0)
-        Image.fromarray(255 - np.round(render_page(e3, pitch, w2) * 255)
+        e3 = lay_out(whole3, tall, n + 2, pitch, 0.0)
+        Image.fromarray(255 - np.round(render_page(e3, w2) * 255)
                         .astype(np.uint8)).save(os.path.join(tmp, "three.png"),
                                                 dpi=(DPI, DPI))
         out3r = os.path.join(tmp, "three")
@@ -794,10 +794,10 @@ def selftest():
         # with its adjustment 2 or 3 and the wav side with BASELINE, and this
         # takes it off both sides before comparing. Scored against the raw
         # signal instead, an honest strip off a crooked sheet reads 0.73.
-        bent_edges, _ = lay_out(whole, sr, n + 2, pitch, 17.6 / sr)
+        bent_edges = lay_out(whole, sr, n + 2, pitch, 17.6 / sr)
         w = int(np.ceil(max(r.max() for _, r in bent_edges) + pitch))
         bent = os.path.join(tmp, "bent.png")
-        Image.fromarray(255 - np.round(render_page(bent_edges, pitch, w) * 255)
+        Image.fromarray(255 - np.round(render_page(bent_edges, w) * 255)
                         .astype(np.uint8)).save(bent, dpi=(DPI, DPI))
         out = os.path.join(tmp, "bent_lanes")
         os.makedirs(out, exist_ok=True)
@@ -824,10 +824,10 @@ def selftest():
         # counting 22 lanes correctly out to 120 px. Blank rows are the direct
         # evidence and the cheap half of the check; the correlation is what
         # they cost.
-        steep_edges, _ = lay_out(whole, sr, n + 2, pitch, 48.0 / sr)
+        steep_edges = lay_out(whole, sr, n + 2, pitch, 48.0 / sr)
         w = int(np.ceil(max(e.max() for _, e in steep_edges) + pitch))
         steep = os.path.join(tmp, "steep.png")
-        Image.fromarray(255 - np.round(render_page(steep_edges, pitch, w) * 255)
+        Image.fromarray(255 - np.round(render_page(steep_edges, w) * 255)
                         .astype(np.uint8)).save(steep, dpi=(DPI, DPI))
         out = os.path.join(tmp, "steep_lanes")
         os.makedirs(out, exist_ok=True)
@@ -854,10 +854,10 @@ def selftest():
         # where the neighbour's stroke comes inside the window.
         loud = 0.9 * np.concatenate([np.sin(2 * np.pi * 3 * (k + 1) * np.arange(sr) / sr)
                                      for k in range(30)])
-        loud_edges, _ = lay_out(loud, sr, 30, pitch, 0.0)
+        loud_edges = lay_out(loud, sr, 30, pitch, 0.0)
         w = int(np.ceil(max(e.max() for _, e in loud_edges) + pitch))
         shout = os.path.join(tmp, "loud.png")
-        Image.fromarray(255 - np.round(render_page(loud_edges, pitch, w) * 255)
+        Image.fromarray(255 - np.round(render_page(loud_edges, w) * 255)
                         .astype(np.uint8)).save(shout, dpi=(DPI, DPI))
         out = os.path.join(tmp, "loud_lanes")
         os.makedirs(out, exist_ok=True)
@@ -885,9 +885,9 @@ def selftest():
         # is that it stops saying so.
         full = np.concatenate([np.sin(2 * np.pi * 3 * (k + 1) * np.arange(sr) / sr)
                                for k in range(30)])
-        full_edges, _ = lay_out(full, sr, 30, pitch, 0.0)
+        full_edges = lay_out(full, sr, 30, pitch, 0.0)
         w = int(np.ceil(max(e.max() for _, e in full_edges) + pitch))
-        Image.fromarray(255 - np.round(render_page(full_edges, pitch, w) * 255)
+        Image.fromarray(255 - np.round(render_page(full_edges, w) * 255)
                         .astype(np.uint8)).save(shout, dpi=(DPI, DPI))
         said = _io.StringIO()
         with contextlib.redirect_stdout(said):
@@ -1000,10 +1000,10 @@ def selftest():
         for amp in (0.7, 0.9):
             loud = amp * np.concatenate([np.sin(2 * np.pi * 3 * (k + 1) * np.arange(sr) / sr)
                                          for k in range(lanes)])
-            e, _ = lay_out(loud, sr, lanes, pitch, 0.0)
+            e = lay_out(loud, sr, lanes, pitch, 0.0)
             w = int(np.ceil(max(r.max() for _, r in e) + pitch))
             got = len(find_tracks(trim_paper(
-                np.round(render_page(e, pitch, w) * 255).astype(np.uint8))))
+                np.round(render_page(e, w) * 255).astype(np.uint8))))
             assert got == lanes, (f"a page of {lanes} lanes at {amp} of full "
                                   f"swing cut into {got}")
 

@@ -128,9 +128,9 @@ NOTE: song.wav is 44100 Hz and this sheet holds 6780; resampled here through
 a 209-tap sinc. `sox in.wav -r 6780 out.wav rate -v 6780` is the same job
 ```
 
-Ready-made chains for speech sit alongside: `prep.bat`, `prep2.bat`,
-`prep3.bat`. They band-limit, compand, clip lightly and resample, and print
-`sox --stats` at the end. Inside is a measured density menu with RMS and crest
+A ready-made chain for speech sits alongside: `prep.bat`. It band-limits,
+compands, clips lightly and resamples, and prints `sox --stats` at the end.
+Inside is a measured density menu with RMS and crest
 factor targets.
 
 Do not lift the top further than `prep.bat` does. A pre-emphasis fitted to the

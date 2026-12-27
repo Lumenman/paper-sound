@@ -74,7 +74,6 @@ silence, and it cannot be undone. See retouched().
 import argparse
 import os
 import wave
-from functools import partial
 
 import numpy as np
 from PIL import Image
@@ -182,7 +181,7 @@ def read_wav(path):
         return x / 32768.0, w.getframerate()
 
 
-def render_page(edges, pitch, width, margin=8):
+def render_page(edges, width, margin=8):
     """Draw anti-aliased ink from a list of per-track (left, right) column pairs.
 
     Each entry is a pair of arrays holding, for every row, the absolute column
@@ -221,7 +220,7 @@ def lay_out(signal, sr, ntracks, pitch, skew, stroke=STROKE, edge=None):
         s = signal[k * sr:(k + 1) * sr]
         pos = start + k * pitch + pitch / 2 + drift + amp * s
         edges.append((pos - stroke / 2, pos + stroke / 2))
-    return edges, amp
+    return edges
 
 
 def box1d(a, n, axis):
@@ -544,7 +543,7 @@ def trim_paper(ink, frac=0.02):
 
 
 def read_curves_page(ink, pitch=None, sr=None, narrow=None,
-                     sticky=STICKY, estimator=None, timed=None):
+                     sticky=STICKY, timed=None):
     """Read a page of curves: the ink's centroid in each lane, per row.
 
     `timed`, if given a list, puts every lane on the time the two clocks tell
@@ -611,18 +610,11 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
 
     drift = lane_drift(ink, lanes, span, narrow, sticky)
 
-    # `estimator` swaps out what a lane's sample IS, and nothing else: the
-    # grid, the drift and the assembly below are the same either way, which is
-    # the only way two readouts can be compared on one scan. The drift pass
-    # above is deliberately NOT swapped -- it is the page's geometry, every
-    # lane agrees about it, and holding it fixed leaves one variable.
-    if estimator is None:
-        # The clocks say how many rows a sample got, and CORE hangs on that.
-        ends = end_clocks([lane_centroid(ink, *lanes[e], span, drift, narrow,
-                                         sticky) for e in (0, -1)])
-        estimator = partial(lane_centroid,
-                            core=CORE if ends and ends[0][2] > 1 else 0)
-    tracks = [estimator(ink, b[0], b[1], span, drift, narrow, sticky)
+    # The clocks say how many rows a sample got, and CORE hangs on that.
+    ends = end_clocks([lane_centroid(ink, *lanes[e], span, drift, narrow,
+                                     sticky) for e in (0, -1)])
+    core = CORE if ends and ends[0][2] > 1 else 0
+    tracks = [lane_centroid(ink, *b, span, drift, narrow, sticky, core=core)
               for b in lanes]
     live = [len(t) for t in tracks if t is not None]
     if not live:
@@ -1111,7 +1103,7 @@ def do_print(args):
                                     pilot_lane(rate, PILOT_END * rows)])
             lanes += 2
 
-        edges, amp = lay_out(chunk, rate, lanes, pitch, 0.0, edge=edge)
+        edges = lay_out(chunk, rate, lanes, pitch, 0.0, edge=edge)
         width = int(np.ceil(max(r.max() for _, r in edges) + edge))
         # The file is the sheet, not the ink on it: the lanes are laid into a
         # page of the full paper size, centred, so the margin is white paper in
@@ -1120,7 +1112,7 @@ def do_print(args):
         # sheet -- a nine-second tail is still a sheet of A4.
         page = np.zeros((sheet_h, sheet_w), np.float32)
         y, x = (sheet_h - rate) // 2, (sheet_w - width) // 2
-        page[y:y + rate, x:x + width] = render_page(edges, pitch, width)
+        page[y:y + rate, x:x + width] = render_page(edges, width)
         out = f"{base}_{i + 1:02d}.png" if sheets > 1 else f"{base}.png"
         Image.fromarray(255 - np.round(page * 255).astype(np.uint8)).save(
             out, dpi=(args.dpi, args.dpi))
@@ -2193,9 +2185,9 @@ def selftest():
     for drawn in (0.0, 0.0025, 0.04):    # 0, 1.5 and 24 px down the sheet
         clocked = np.concatenate([pilot_lane(rate), sig[:(nlanes - 2) * rate],
                                   pilot_lane(rate)])
-        edges, amp = lay_out(clocked, rate, nlanes, step0, drawn)
+        edges = lay_out(clocked, rate, nlanes, step0, drawn)
         wide = int(np.ceil(max(r.max() for _, r in edges) + step0))
-        sheet_ink = trim_paper(render_page(edges, step0, wide) * 255)
+        sheet_ink = trim_paper(render_page(edges, wide) * 255)
 
         assert len(find_tracks(sheet_ink)) == nlanes, (
             f"skew {drawn:+.4f}: sheet cut into {len(find_tracks(sheet_ink))} lanes")
@@ -2227,9 +2219,9 @@ def selftest():
     for shear in (0.08, 0.5):
         clocked = np.concatenate([pilot_lane(rate), sig[:(nlanes - 2) * rate],
                                   pilot_lane(rate)])
-        edges, _ = lay_out(clocked, rate, nlanes, step0, shear)
+        edges = lay_out(clocked, rate, nlanes, step0, shear)
         wide = int(np.ceil(max(r.max() for _, r in edges) + step0))
-        bent = trim_paper(render_page(edges, step0, wide) * 255)
+        bent = trim_paper(render_page(edges, wide) * 255)
         said = _io.StringIO()
         with contextlib.redirect_stdout(said):
             got4, _, got_n = read_curves_page(bent)
@@ -2319,9 +2311,9 @@ def selftest():
     # what keeps them true, because the failure is invisible in the total.
     clocked = np.concatenate([pilot_lane(rate), sig[:(nlanes - 2) * rate],
                               pilot_lane(rate, PILOT_END)])
-    edges, _ = lay_out(clocked, rate, nlanes, step0, 0.0)
+    edges = lay_out(clocked, rate, nlanes, step0, 0.0)
     wide = int(np.ceil(max(r.max() for _, r in edges) + step0))
-    holed = trim_paper(render_page(edges, step0, wide) * 255)
+    holed = trim_paper(render_page(edges, wide) * 255)
     x0, x1 = find_tracks(holed)[5]        # lane 5 of the page is second 4
     holed[:, x0:x1] = 0
     said = _io.StringIO()

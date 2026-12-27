@@ -96,12 +96,12 @@ Most of that spread was the bench again. It aligned to whole samples only, and
 half a sample left over costs up to 2.4 dB. Aligned to a fraction of a sample,
 scans of one sheet differed by 0.6 dB at the median and 1.7 at most. Most of
 what was left was the page's bow, which each scan flattens differently: with the
-reader following it, 0.1 dB at the median and 1.1 at most.
+reader following it, 0.1 dB at the median and 1.6 at most.
 
 ## Paper area: rows beat nothing, width beats rows
 
 Doubling the rows per sample (`--rows 2`) halves how far the stroke has to
-travel from one row to the next. On paper it buys **+2.4 to +2.6 dB**
+travel from one row to the next. On paper it buys **+2.4 to +3.0 dB**
 on three printers, for half the sheet. Halving the lane
 width costs **−4.1 dB** (one scan each). The format sits just above the knee of that curve:
 squeezing it is expensive, widening it is cheap but not free.
@@ -174,7 +174,7 @@ down the page at **1.10 to 1.44 px**. No available hardware gets anywhere near
 
 That same blur turns out to be the format's biggest single loss. A sheet that
 never leaves the computer reads at **35.8 dB**; speech on paper reads at
-**11 to 12 dB**, and at **13.8 to 15.2 dB** with two rows a sample. About 17 dB of that gap is vertical print and scan blur, confirmed
+**11 to 12 dB**, and at **13.6 to 15.3 dB** with two rows a sample. About 17 dB of that gap is vertical print and scan blur, confirmed
 on all four printer/scanner pairs, and only a different class of printer would
 remove it.
 
@@ -225,13 +225,19 @@ inside the stroke itself (ragged toner edges, paper grain), and a model that
 says "the stroke has one shape" is wrong about that stroke and adds error of
 its own.
 
+What did pay was cutting the stroke rather than modelling it: take half of its
+own darkness off and measure the middle of what stays. On sheets of two rows a
+sample and up that is worth **+0.35 dB** on average over 29 sheets off one scanner,
+and none of them lost. At one row a sample it helps some printers and hurts others, so the
+reader leaves those sheets alone.
+
 ## What's left
 
 - **The format pays ~17 dB to vertical blur**, and nothing at hand removes it.
 - **The scanner's whine** is handled at listening time, not in the reader.
 - **The reader has one live knob, `--aperture`**: the width of the centroid
   window. At one row a sample, 3 px instead of the default 8 costs 7 dB on
-  paper; at two rows, 16 px costs 1.7. No printed sheet beats the default
+  paper; at two rows, 16 px costs 2. No printed sheet beats the default
   by more than 0.2 dB, so it stays.
 - **The next sheets** went to a new laser printer and an inkjet, scanned three
   times each on a new scanner. The template fit lost on all twelve scans, worse

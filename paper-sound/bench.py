@@ -23,10 +23,10 @@ only if asked, see CLOCK_ROWS in paper_sound.py.
 `--same` says the scans are one sheet scanned more than once, rather than the
 pages of one recording, and adds a median line under them. It is there because
 one scan does not measure a sheet: four scans of sheetD, same settings, spread
-over 1.15 dB, and the better of two taken minutes apart was the one whose
+over 1.6 dB, and the better of two taken minutes apart was the one whose
 carriage rippled worse. Under the old whole-sample lag that spread looked like
 1.5-2 dB and more, much of it the count rather than the scan (LAB 29.10); over
-twenty sheets it is 0.1 at the median and 1.1 at most (LAB 39). Anything smaller than the spread is the
+34 sheets it is 0.1 at the median and 1.6 at most (LAB 42). Anything smaller than the spread is the
 scanner talking, not the sheet -- so a difference worth reporting is a
 difference between medians of three, and the spread printed beside the median
 says whether the number is even worth having.

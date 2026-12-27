@@ -74,6 +74,7 @@ silence, and it cannot be undone. See retouched().
 import argparse
 import os
 import wave
+from functools import partial
 
 import numpy as np
 from PIL import Image
@@ -103,6 +104,10 @@ APERTURE = 2 * STROKE   # px of lane the centroid window looks at, centred on
                         #   sheetB_scan, rows 1    5.4   12.1   11.8
                         #   sheetD_scan1, rows 2  13.6   13.8   12.2
                         # No printed sheet here beats 8 by more than 0.2 dB.
+CORE = 0.5      # share of the stroke's own darkness taken off before its middle
+                # is measured, on sheets of two rows a sample and up. dB over
+                # all of the ink: +0.09 to +0.66 on 29 such sheets of one
+                # scanner; at one row -0.32 to +0.37, so there it stays off.
 
 BASELINE = 331  # samples of moving average subtracted. Measured, that is
                 # -3 dB at 8.8 Hz on an A4 sheet at 600 dpi, not the 20 Hz this
@@ -230,7 +235,7 @@ def box1d(a, n, axis):
 
 
 def lane_centroid(ink, x0, x1, span, drift, narrow=2 * STROKE, sticky=STICKY,
-                  absolute=False):
+                  absolute=False, core=0):
     """Ink centroid of one lane, per row, relative to the lane's own centre.
 
     `absolute` hands back the trace in the page's own columns, as
@@ -239,6 +244,9 @@ def lane_centroid(ink, x0, x1, span, drift, narrow=2 * STROKE, sticky=STICKY,
     same rewritten left edge, the same mid-page y. Rebuilding it on the other
     side of the call is how the mask and the wav disagree the day this frame
     moves.
+
+    `core` leaves the ink paler than that share of the stroke out of the last
+    passes; 0 weighs all of it.
     """
     # The leftmost lane's cut is clipped at the ink's own edge -- trim_paper
     # cuts the page to the ink, so the lane's true left boundary lies off it.
@@ -347,14 +355,25 @@ def lane_centroid(ink, x0, x1, span, drift, narrow=2 * STROKE, sticky=STICKY,
         centre = (x0 - off) + span / 2 + ramp
         wide = min(4 * narrow, span)
         guess = pos
-        for width, lean in [(wide, sticky)] * 6 + [(2 * narrow, 0), (narrow, 0)]:
-            aim = box1d(guess, lean, 0) if lean > 1 else guess
-            lo = centre + aim - width / 2
-            den = cumsum_at(cs, lo + width) - cumsum_at(cs, lo)
-            num = cumsum_at(cx, lo + width) - cumsum_at(cx, lo)
-            ok = den > 0.05 * np.median(den)  # window that fell on paper
-            fine = np.where(ok, num / np.where(ok, den, 1.0), np.nan) - centre
-            guess = np.where(np.isfinite(fine), fine, aim)
+        passes = [(wide, sticky)] * 6 + [(2 * narrow, 0), (narrow, 0)]
+        # Then the dark core alone. The window can open again, since the paper
+        # and the rim are gone from under it, and a row too pale to have a core
+        # keeps the centroid it already has.
+        for cut, passes in [(0, passes)] + [(core, [(1.5 * narrow, 0)] * 3)] * bool(core):
+            if cut:
+                at = np.round(centre + guess).astype(int)[:, None] + [-1, 0, 1]
+                dark = np.take_along_axis(lane, at.clip(0, len(x) - 1), 1).max(1)
+                lane = np.maximum(lane - cut * np.median(dark), 0)
+                cs = np.pad(np.cumsum(lane, axis=1), ((0, 0), (1, 0)))
+                cx = np.pad(np.cumsum(lane * x, axis=1), ((0, 0), (1, 0)))
+            for width, lean in passes:
+                aim = box1d(guess, lean, 0) if lean > 1 else guess
+                lo = centre + aim - width / 2
+                den = cumsum_at(cs, lo + width) - cumsum_at(cs, lo)
+                num = cumsum_at(cx, lo + width) - cumsum_at(cx, lo)
+                ok = den > 0.05 * np.median(den)  # window that fell on paper
+                fine = np.where(ok, num / np.where(ok, den, 1.0), np.nan) - centre
+                guess = np.where(np.isfinite(fine), fine, aim)
         pos = guess
     if not absolute:
         return pos if not narrow else pos - np.median(pos)
@@ -591,8 +610,13 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
     # the only way two readouts can be compared on one scan. The drift pass
     # above is deliberately NOT swapped -- it is the page's geometry, every
     # lane agrees about it, and holding it fixed leaves one variable.
-    tracks = [(estimator or lane_centroid)(ink, b[0], b[1], span, drift,
-                                           narrow, sticky)
+    if estimator is None:
+        # The clocks say how many rows a sample got, and CORE hangs on that.
+        ends = end_clocks([lane_centroid(ink, *lanes[e], span, drift, narrow,
+                                         sticky) for e in (0, -1)])
+        estimator = partial(lane_centroid,
+                            core=CORE if ends and ends[0][2] > 1 else 0)
+    tracks = [estimator(ink, b[0], b[1], span, drift, narrow, sticky)
               for b in lanes]
     live = [len(t) for t in tracks if t is not None]
     if not live:
@@ -1276,6 +1300,16 @@ def ink_ends(ink, first, col, reach=14, half=5):
     return out
 
 
+def end_clocks(tracks):
+    """pilot_bin() of the first track and of the last, None if not two clocks."""
+    for m in (None, *(r for r in ROWS if r not in CLOCK_ROWS)):
+        bins = [pilot_bin(tracks[e], rows=m) if tracks[e] is not None else None
+                for e in (0, -1)]
+        if all(bins):
+            return bins
+    return None
+
+
 def clock_rows(tracks, starts, x, sr, ends_at):
     """Which rows of each lane hold its samples, by the two clocks alone.
 
@@ -1293,12 +1327,8 @@ def clock_rows(tracks, starts, x, sr, ends_at):
     `starts` is the page row each track begins on, `x` where its lane lies,
     `ends_at` the (first, last) row of its ink from ink_ends().
     """
-    for m in (None, *(r for r in ROWS if r not in CLOCK_ROWS)):
-        bins = [pilot_bin(tracks[e], rows=m) if tracks[e] is not None else None
-                for e in (0, -1)]
-        if all(bins):
-            break
-    else:
+    bins = end_clocks(tracks)
+    if not bins:
         return None
     live = np.array([i for i, t in enumerate(tracks) if t is not None])
     at = (np.asarray(x, float) - x[0]) / (x[-1] - x[0])
@@ -2329,6 +2359,17 @@ def selftest():
     speck[len(speck) // 2, 0] = 255
     assert ink_rows(faint[:, :60]) == ink_rows(speck[:, :60]),         "one speck moved a lane's ink rows"
     assert ink_lean(faint) and ink_lean(speck), "one speck hid the page's lean"
+
+    # A pale rim on one side of the stroke, now left and now right, drags the
+    # centroid of all the ink and must not drag the dark core's.
+    rim = np.zeros((900, 120))
+    at = np.round(60 + 6 * np.sin(np.arange(900) / 40)).astype(int)
+    for y, c in enumerate(at):
+        rim[y, c - 2:c + 3] = 200
+        rim[y, c + 3 if y // 30 % 2 else c - 4] = 70
+    off = [np.std(lane_centroid(rim, 41, 80, 39, 0.0, core=c) - at)
+           for c in (0, CORE)]
+    assert off[1] < 0.05 < off[0], f"the dark core moved with the rim: {off}"
 
     print(f"selftest ok: {n} lanes at {out_rate} Hz, round trip {r:.4f}, "
           f"clock {before:.3f} -> {after:.3f}, two rows a sample {r2:.4f}, "

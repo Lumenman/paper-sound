@@ -33,7 +33,7 @@ set CLIP=6:-12,-10,0,-6
 
 "%SOX%" "%IN%" -b 16 "%OUT%" ^
  trim 0 %SECS% ^
- gain -6 ^
+ gain -n -6 ^
  equalizer 2600 1.0q +4 ^
  highpass 80 ^
  compand 0.002,0.25 6:-65,-90,-40,-22,-20,-12,0,-5 0 -90 0.1 ^

@@ -669,9 +669,15 @@ def read_curves_page(ink, pitch=None, sr=None, narrow=None,
         if t is None:
             holes.append(len(song))
             song.append(np.zeros(sr))
+        elif clocked:
+            # The clocks can put a lane's end a few rows past its ink, and the
+            # row the ink dies on reads anywhere: held to the join it clicks.
+            # fmax and fmin pass over the NaN of a torn end.
+            first, last = np.subtract(ends_at[i], starts[i]) + (.5, -.5)
+            rows = np.fmin(np.fmax(clocked[0](i), first), last)
+            song.append(np.interp(rows, np.arange(len(t)), t))
         else:
-            song.append(np.interp(clocked[0](i), np.arange(len(t)), t)
-                        if clocked else resample(t, sr))
+            song.append(resample(t, sr))
     if holes:
         shown = ", ".join(str(h + 1) for h in holes[:8])
         print(f"second{'s' if len(holes) != 1 else ''} {shown}"
@@ -1969,6 +1975,19 @@ def selftest():
         assert timed and rt > floor, (
             f"a {what} sheet timed by its clocks reads {rt:.4f}, want {floor}; "
             f"clocks used: {bool(timed)}")
+    # Three lanes whose ink stops four rows short of the clocks, on a faint row
+    # smeared to one side. What the smear says must not be held to the join.
+    short, cols = trim_paper(page).astype(float), find_tracks(trim_paper(page))
+    for a, b in (cols[2], cols[5], cols[7]):
+        short[-5, a:b] = 0.3 * np.roll(short[-5, a:b], 3)
+        short[-4:, a:b] = 0
+    read = []
+    for sheet in (trim_paper(page), short):
+        timed = []
+        read.append(read_curves_page(sheet, sr=rate, timed=timed)[0].reshape(-1, rate))
+        assert timed, "the short sheet was not timed by its clocks"
+    off = np.abs(read[1][[2, 5, 7], -5:] - read[0][[2, 5, 7], -6:-5]).max()
+    assert off < 1.5, f"a lane's dying ink moved its last samples by {off:.2f} px"
     # No clocks, nothing to go by: the read is what it always was, and says so
     # by leaving the list empty.
     timed = []

@@ -460,8 +460,13 @@ def lane_drift(ink, lanes, span, narrow=APERTURE, sticky=STICKY, strips=STRIPS):
     carries nearly all of it; everywhere else it is 0.1 dB or less, and on 02
     and sheetB_scan the strips carry it. Strips of 4, 8 and 16 land within
     0.0002 of each other on the three sheets tried, so the count is not a knob
-    worth turning; 8 is what STRIPS says. Since level() takes each lane's own
-    wander off, the strips are worth 0.06 dB at most on these eight (LAB 45).
+    worth turning; 8 is what STRIPS says.
+
+    Those figures are from before level(), which now takes most of a bend off
+    by itself at one and two rows a sample: 0.06 dB at most on these eight. At
+    three and four rows its window is too long for that, and on an inkjet whose
+    pages bend 3.4 px the strips give +0.2 and +0.46 dB, three scans of each
+    sheet agreeing (LAB 46). Do not drop them on a one-row sheet's word.
 
     ponytail: a mean over lanes is only geometry while the content cancels, and
     it cancels as the root of the lane count. On a full sheet of 60 to 240

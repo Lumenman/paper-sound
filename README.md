@@ -373,9 +373,11 @@ score holds to four figures). A number given on the flag is used as it stands.
   physical: A4 turned on A4 glass stops fitting at about 1.2 degrees and the
   ink block at about 3, so what is needed there is a bigger scanner and not a
   different algorithm. The same edge measurement AIMS the drift estimate's
-  first pass, with a fit per strip of rows on top; on paper that is worth
-  0.1 dB at most on eight scans now that each lane is levelled, and what it is really for is the sheet at 40 px of shear, which
-  read back at 0.27 before it and 1.0000 after.
+  first pass, and the aim is what carries a crooked sheet: one drawn with 40 px
+  of shear read back at 0.27 before it and 1.0000 after. The fit per strip of
+  rows on top is for a page that bends. Here that is the inkjet at three and
+  four rows a sample, some 3.4 px off a straight line: +0.2 and +0.46 dB over a
+  single line. On nearly every other sheet it is worth under 0.1 dB.
 - **The two clocks disagree by a slope**, as above. Riding the line between them
   handles it; what is left is the shared wiggle.
 - **Some of the carrier's headroom is still unspent.** A sheet that never left

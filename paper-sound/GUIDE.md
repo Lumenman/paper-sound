@@ -251,13 +251,10 @@ average, and costs 20 s of the sheet; a fourth gives it nothing. **Music with
 treble: `--rows 3`**, which gives the harpsichord another +1.9…+2.7 dB, and
 `--rows 4` adds +1.1…+1.4 on top for 10 s more of the sheet.
 
-The clocks carry 1 and 2 themselves, and `read` asks for no flag for them.
-**3 and 4 are read only with the same `--rows`**: a clock's period in rows on a
-sheet at 3 (60) is 6.7% from one at 2 (64), and printers shrink a sheet by
-2–5%, so a reader guessing on its own would read sheets at 2 as sheets at 3.
-The reader names a forgotten flag ("both clocks read as a sheet
-printed with --rows 3...", §7) but reads the sheet as `--rows 1`, three or
-four times as long: read it again with the flag it named. Fractional values (1.5) are
+The clocks carry the number, and `read` asks for no flag. 3 and 4 take **both**
+clocks: one alone at 3 (60 rows) is 6.7% from one at 2 (64), and printers shrink
+a sheet by 2–5%. If a clock is damaged, give `read` the same `--rows` the sheet
+was printed with. Fractional values (1.5) are
 impossible, see §12.
 
 ---
@@ -313,14 +310,16 @@ scale is brought to the first one's rate.
 
 | option | when you need it |
 |---|---|
-| `--aperture` | the main read knob: the width of the centroid window in px. Turn it first if r is low (§9) |
-| `--pitch` | if segmentation missed the pitch |
-| `--rows` | always for a sheet printed with `--rows 3` or `4`; for `2` if the clocks are damaged: nothing else on the sheet carries this number |
-| `--upside-down` | if the sheet was printed before the clocks became different and plays backwards |
-| `--sr` | set the number of samples per lane by hand |
-| `--no-pilot` | read without the clocks (and without retiming) |
+| **usual** | |
 | `--denoise` | if the paper's hiss is in the way: up to 10 dB less of it, for slightly duller highs. Needs `scipy` |
 | `--air` | if the read sounds dull: a brighter top on sheets printed with `--rows 2` and up. It is the paper's, not the recording's |
+| **when a sheet reads wrong** | |
+| `--rows` | if the sheet was printed at 2 and up and a clock is damaged: nothing else on it carries this number |
+| `--upside-down` | if the sheet was printed before the clocks became different and plays backwards |
+| `--aperture` | the main read knob: the width of the centroid window in px. Turn it first if r is low (§9) |
+| `--pitch` | if segmentation missed the pitch |
+| `--sr` | set the number of samples per lane by hand |
+| `--no-pilot` | read without the clocks (and without retiming) |
 
 ---
 
@@ -337,8 +336,7 @@ the work, the read carries on, but each one means something.
 | `only one clock` | the second lane is damaged, or the grid overran the field | orientation not confirmed, check by ear |
 | `clocks on lanes 4 and 57 of 62 -- the lane grid overran the field` | segmentation caught the edge of the glass | the extra seconds are empty; crop the scan to the paper |
 | `no clock lanes found` | printed without clocks, or the grid badly missed | no retiming; `--rows` if the sheet was at 2, 3 or 4 |
-| `both clocks read as a sheet printed with --rows 3` | a sheet at 3 or 4 read without `--rows`; the clock warnings below are this | read again with the `--rows` it named |
-| `a clock says 2 rows to the sample and that takes two agreeing` | one clock of two was recognised | if the sheet is at 2, `--rows 2` |
+| `a clock says 2 rows to the sample and that takes two agreeing` | one clock of two was recognised | `--rows` with the number it was printed at |
 | `2 clock lanes found, carriage ripple 1.47 samples rms` | normal: 0.08 on a render, about 1.5 on paper | nothing |
 | `the ink runs off the scan at the bottom (550 px)` | part of the sheet was off the glass; cut lanes and a cut clock read out of time | **important**: rescan with the whole sheet on the glass, the read is unreliable |
 | `lane 3 of 40 is 8 px against a median of 38` | something on the sheet was segmented as a lane | **important**: everything after it is shifted by a second |

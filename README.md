@@ -244,13 +244,24 @@ over 80% of the page pure white lost 0.1 to 0.7 dB to it.
 | option | default | what it does |
 |---|---|---|
 | `audio` | | the 16-bit PCM wav to print |
+| **usual** | | |
+| `--rows` | `1` | rows of paper per audio sample. At `2` the stroke moves half as far per row, a lane holds half a second, and a sheet holds half the audio: half the paper for **+2.5 to +3.0 dB** (measured on paper with this knob, medians of the scans of a two-row and a one-row sheet of the same audio: 14.6 dB against 12.1 on the old printer, 14.8 against 11.8 on an inkjet, 14.6 against 11.8 on a laser). The clocks carry the number themselves -- their period is printed in samples and comes out twice as long on paper -- so `read` needs no flag |
 | `-o, --out` | `<audio>.png` | output name; becomes `<out>_01.png`, `_02`… across sheets |
+| `--start` | `0.0` | seconds to skip before the first sheet |
+| **another paper or printer** | | |
 | `--paper` | `a4` | `a4/a3/a5/letter/legal`, or `WxH` in mm |
 | `--dpi` | `600` | print resolution — and therefore the sample rate, since the printable height in pixels is it |
 | `--margin-mm` | `5` | paper the printer cannot reach, per edge |
 | `--pitch` | `38.7` | lane pitch in px, 1.64 mm at 600 dpi. Sets how many seconds a sheet holds: 120 on A4 at the defaults. Under 9 px the stroke has no room left to swing in, and printing refuses rather than laying the sound down inverted |
-| `--rows` | `1` | rows of paper per audio sample. At `2` the stroke moves half as far per row, a lane holds half a second, and a sheet holds half the audio: half the paper for **+2.5 to +3.0 dB** (measured on paper with this knob, medians of the scans of a two-row and a one-row sheet of the same audio: 14.6 dB against 12.1 on the old printer, 14.8 against 11.8 on an inkjet, 14.6 against 11.8 on a laser). The clocks carry the number themselves -- their period is printed in samples and comes out twice as long on paper -- so `read` needs no flag for `1` and `2`. A sheet at `3` or `4` is read with the same `--rows` given again |
-| `--start` | `0.0` | seconds to skip before the first sheet |
+
+Which `--rows`, on A4:
+
+| `--rows` | a sheet holds | take it for |
+|---|---|---|
+| `1` | 120 s | the longest recording |
+| `2` | 60 s | speech: the largest step up in quality |
+| `3` | 40 s | music, and the best quality |
+| `4` | 30 s | little more than `3`; on speech nothing sure |
 
 The clocks are not optional any more: their own table above prices them at
 1.6% of the sheet for 4.0–14.4 dB, and no sane run declines that.
@@ -280,21 +291,24 @@ checks that one sheet comes out and then two.
 
 ### `read`
 
-Everything here is measured off the sheet. These are recovery knobs for when
-that goes wrong, plus one real tuning knob.
+Everything about the sheet is measured off it. `--denoise` and `--air` change
+the sound and go together or alone, `--air` from two rows a sample up; the rest
+is for when a measurement goes wrong.
 
 | option | default | what it does |
 |---|---|---|
 | `scans` | | one or more sheets, in playing order |
+| **usual** | | |
 | `-o, --out` | `<first scan>_read.wav` | output wav |
-| `--pitch` | measured | force the lane pitch in px, if segmentation missed |
-| `--upside-down` | off | turn every scan 180° before reading — only for sheets that cannot say which way up they lay, see below |
-| `--rows` | measured off the clocks | rows of paper per audio sample. Two kinds of sheet need it: one printed with `--rows 3` or `4`, always, because the clocks tell only 1 and 2 apart unaided; and one printed with `--rows 2` whose clocks are damaged, because nothing else on a sheet carries the number. Thinning takes **both** clocks agreeing: reading one row as two costs the top half of the band (35.8 dB against 16.7) and the wav will not give it back, while reading two as one costs a `sox speed` and nothing else, so a lone clock buys the cheap mistake and names the flag |
-| `--sr` | measured | force samples per lane, if sheets differ in height |
-| `--aperture` | `8` px scaled by the sheet's pitch | px of lane the centroid looks at. The one knob that still moves the score — see below |
-| `--no-pilot` | clocks used | read the clock lanes as audio, giving up the timing: r 0.971 → 0.856 on one sheet, 0.970 → 0.608 on another |
 | `--denoise` | off | turn the paper's hiss down by up to 10 dB. On one inkjet sheet of voice 11.9 → 13.7 dB, on a laser one 13.5 → 13.9, on music without pauses nothing gained. What was printed above 1.5 kHz loses 1–3 dB. Needs `scipy` |
 | `--air` | off | on sheets of two rows a sample and up, keep what the paper has above the printed band, up to twice its width. Sounds brighter, but **none of it was recorded**: it is the ragged edge of the ink, partly following the speech. The audio below it is unchanged, the wav comes out at twice the rate. Goes well with `--denoise`, which quiets it in the pauses |
+| **when a sheet reads wrong** | | |
+| `--rows` | measured off the clocks | rows of paper per audio sample, for a sheet printed at `2` and up whose clocks are damaged: nothing else on a sheet carries the number. Thinning takes **both** clocks agreeing: reading one row as two costs the top half of the band (35.8 dB against 16.7) and the wav will not give it back, while reading two as one costs a `sox speed` and nothing else, so a lone clock buys the cheap mistake and names the flag |
+| `--upside-down` | off | turn every scan 180° before reading — only for sheets that cannot say which way up they lay, see below |
+| `--aperture` | `8` px scaled by the sheet's pitch | px of lane the centroid looks at. The one knob that still moves the score — see below |
+| `--pitch` | measured | force the lane pitch in px, if segmentation missed |
+| `--sr` | measured | force samples per lane, if sheets differ in height |
+| `--no-pilot` | clocks used | read the clock lanes as audio, giving up the timing: r 0.971 → 0.856 on one sheet, 0.970 → 0.608 on another |
 
 The knobs that used to sit here — `--sticky`, `--hp`, `--declick` — were swept
 over a real sheet and moved r by 0.0002 to 0.002. Their mechanisms are real,

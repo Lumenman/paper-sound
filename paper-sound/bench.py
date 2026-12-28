@@ -17,8 +17,8 @@ scans, in playing order. It prints one line:
                 below 0.5: 1/58  worst 0.28 0.88 0.88
                 below 0.5 at second 1
 
-`--rows=` is `read --rows`: a sheet printed at 3 or 4 rows a sample says so
-only if asked, see CLOCK_ROWS in paper_sound.py.
+`--rows=` is `read --rows`, for a sheet whose clocks are damaged. The rows are
+measured otherwise.
 
 `--same` says the scans are one sheet scanned more than once, rather than the
 pages of one recording, and adds a median line under them. It is there because

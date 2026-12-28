@@ -138,13 +138,14 @@ BOW = 0.75      # how much of the bow in the lanes' ends to believe. The ends of
                 # between them. Flat from 0.6 to 0.9 on 48 scans, 5 printers
 PILOT_AMP = 0.5 # a clock's excursion, as a fraction of the lane's full swing
 ROWS = (1, 2, 3, 4)  # rows per sample a sheet may carry -- see `print --rows`
-CLOCK_ROWS = (1, 2)  # the ones the clocks are asked to tell apart unaided. A
+CLOCK_ROWS = (1, 2)  # the ones a single clock is asked to tell apart. A
                 # clock's period on paper is its own rate times the rows, so
                 # these are 20, 32, 40 and 64 rows. With 3 and 4 the ladder
                 # grows 60 beside 64, 6.7% apart, and a sheet printed at 96.4%
                 # -- the new laser here does that -- reads its 64 as 61.7,
                 # nearer 60: a two-row sheet would come back as three. So 3
-                # and 4 are printed and read with --rows said out loud.
+                # and 4 are believed only from both clocks, end_clocks(): as
+                # pairs 64 and 40 against 96 and 60 are half as much again.
 DEC_TAPS = 16   # half-length of the windowed sinc thin() filters with,
                 # in CYCLES of its own cutoff -- lowpass() turns that into
                 # samples, because a kernel is only as good as the number of
@@ -1135,7 +1136,7 @@ def pilot_bin(lane, slack=PILOT_SLACK, rows=None):
     -> (k, per, rows). `rows` is the sheet's own speed, and this is the only
     place it is measured: nothing else on a sheet says how many rows a sample
     was given. Given, it is taken as said and only the clock's rate is asked,
-    which is the only way 3 and 4 are read -- see CLOCK_ROWS.
+    which is how end_clocks() tries 3 and 4 -- see CLOCK_ROWS.
 
     Two tests, and the second one is the one that works. A tone is a single bin
     and a second of music is not -- but the trace of a curve lane is not audio,
@@ -1564,21 +1565,15 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None, air=None):
                for k in (0, last)]
         return [(k == last, *g) for k, g in got if g is not None]
     got = ends(song)
-    # 3 and 4 are never asked of the clocks unaided, so their sheets come back
-    # with one clock or none and a hint about 2. Asked outright, both ends of
-    # such a sheet answer, and a two-row sheet's do not: its 40-row clock is
-    # 1.5 from either rung at 3, so it is never mistaken for one.
-    hint = None
+    # A sheet at 3 or 4 comes back with one clock or none, and a word about 2.
+    # Both its ends answer when asked at its own rows, and a two-row sheet's do
+    # not: its 40-row clock is 1.5 from either rung at 3.
     if rows is None and len(got) < 2:
         last = len(song) // sr - 1
-        hint = next((m for m in ROWS if m not in CLOCK_ROWS and all(
-            pilot_bin(song[k * sr:(k + 1) * sr], rows=m) for k in (0, last))),
-            None)
-    if hint:
-        print(f"both clocks read as a sheet printed with --rows {hint}, which "
-              f"the clocks are not asked to tell unaided: read it again with "
-              f"--rows {hint}. Without it the read is {hint} times too long, "
-              f"and the warnings about its clocks are this")
+        both = end_clocks((song[:sr], song[last * sr:(last + 1) * sr]))
+        if both:
+            rows = both[0][2]
+            got = ends(song)
     rates = [None, None]
     for last, _, per, _ in got:
         rates[bool(last)] = per
@@ -1635,7 +1630,7 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None, air=None):
     # buys the cheap mistake rather than the dear one and says so.
     said = [m for *_, m in got]
     measured = said[0] if len(said) == 2 and said[0] == said[1] else 1
-    if rows is None and measured == 1 and max(said) > 1 and not hint:
+    if rows is None and measured == 1 and max(said) > 1:
         print(f"a clock says {max(said)} rows to the sample and that takes two "
               f"agreeing; read as 1, which is the mistake that undoes itself. "
               f"If the sheet is that, say --rows {max(said)}; one printed "
@@ -2158,10 +2153,9 @@ def selftest():
     r3 = np.corrcoef(highpass(got3, 31), highpass(sig[:len(got3)], 31))[0, 1]
     assert r3 > 0.95, f"turned two-row round trip {r3:.4f}"
 
-    # Three rows: the clocks are not asked unaided (CLOCK_ROWS), so the flag
-    # reads it and its absence says which flag. 60 rows of the end clock sit
-    # 6.7% from the 64 of a two-row start clock -- read unaided, the sheet
-    # comes back a lane short and at the wrong speed.
+    # Three rows: 60 rows of the end clock sit 6.7% from the 64 of a two-row
+    # start clock, so it takes both clocks to say it -- and with one of them
+    # gone the read must not guess.
     with tempfile.TemporaryDirectory() as tmp:
         wav, png = os.path.join(tmp, "in.wav"), os.path.join(tmp, "r3.png")
         write_wav(wav, sig[:3 * rate], rate)
@@ -2171,15 +2165,18 @@ def selftest():
         with contextlib.redirect_stdout(_io.StringIO()):
             do_print(args)
         thick, thick_rate, n3 = read_curves_page(load_ink(png))
-    said = _io.StringIO()
-    with contextlib.redirect_stdout(said):
-        unaided = pilot_retime(thick, thick_rate, n3)[4]
-    assert unaided != 3 and "again with --rows 3" in said.getvalue()         and "--rows 2" not in said.getvalue(), (
-        f"a three-row sheet read unaided as {unaided} and said "
-        f"{said.getvalue().strip()!r}")
-    got4, _, js5, turned5, rows5 = pilot_retime(thick, thick_rate, n3, rows=3)
-    assert (rows5, len(js5), turned5) == (3, 2, False), (
-        f"--rows 3 read {rows5} rows, {len(js5)} clocks, turned={turned5}")
+    for asked in (None, 3):
+        got4, _, js5, turned5, rows5 = pilot_retime(thick, thick_rate, n3,
+                                                    rows=asked)
+        assert (rows5, len(js5), turned5) == (3, 2, False), (
+            f"a three-row sheet, rows={asked}: read {rows5} rows, {len(js5)} "
+            f"clocks, turned={turned5}")
+    for end in (slice(thick_rate), slice(-thick_rate, None)):
+        lame = thick.copy()
+        lame[end] = thick[thick_rate:2 * thick_rate]
+        with contextlib.redirect_stdout(_io.StringIO()):
+            alone = pilot_retime(lame, thick_rate, n3)[4]
+        assert alone == 1, f"one clock of a three-row sheet read as {alone} rows"
     r4 = np.corrcoef(highpass(got4, 31), highpass(sig[:len(got4)], 31))[0, 1]
     assert r4 > 0.95, f"three rows a sample round trip {r4:.4f}"
 
@@ -2488,9 +2485,21 @@ def main():
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
 
-    def sheet_args(q):
+    def sheet_args(q, out=False):
         """The geometry that decides what a sheet holds -- `print` lays it out
         and `holds` only prices it, so both take the same five."""
+        usual = q.add_argument_group("usual")
+        usual.add_argument("--rows", type=int, default=1, choices=ROWS,
+                           help="printed rows per audio sample (default: 1): "
+                                "more rows, closer to the recording, less of "
+                                "it on a sheet. On A4: 1 holds 120 s, the "
+                                "longest; 2 holds 60 s, for speech; 3 holds "
+                                "40 s, for music and the best quality; 4 holds "
+                                "30 s and adds little. `read` measures it")
+        if out:
+            usual.add_argument("-o", "--out",
+                               help="output PNG (default: <audio>.png)")
+        q = q.add_argument_group("for another paper or printer")
         q.add_argument("--paper", default=PAPER_DEFAULT,
                        help=f"{', '.join(PAPER)}, or WxH in mm (default {PAPER_DEFAULT})")
         q.add_argument("--dpi", type=int, default=DPI,
@@ -2502,57 +2511,53 @@ def main():
         q.add_argument("--pitch", type=float, default=PITCH,
                        help=f"lane pitch in px (default {PITCH:g} = "
                             f"{PITCH * 25.4 / DPI:.2f} mm at {DPI} dpi)")
-        q.add_argument("--rows", type=int, default=1, choices=ROWS,
-                       help="printed rows per audio sample (default: 1). 2 "
-                            "halves the ink's slope per row and the seconds a "
-                            "sheet holds; the clocks carry 1 and 2, so `read` "
-                            "needs no flag for them. 3 and 4 are read with "
-                            "the same --rows given again")
-        return q
+        return usual
 
-    pr = sheet_args(sub.add_parser("print", help="audio -> a sheet to print"))
+    pr = sub.add_parser("print", help="audio -> a sheet to print")
     pr.add_argument("audio", help="16-bit PCM wav")
-    pr.add_argument("-o", "--out", help="output PNG (default: <audio>.png)")
-    pr.add_argument("--start", type=float, default=0.0,
-                    help="seconds to skip before the first sheet")
+    sheet_args(pr, out=True).add_argument(
+        "--start", type=float, default=0.0,
+        help="seconds to skip before the first sheet")
 
-    hd = sheet_args(sub.add_parser(
-        "holds", help="seconds a sheet holds, with no audio to print yet"))
+    hd = sub.add_parser(
+        "holds", help="seconds a sheet holds, with no audio to print yet")
     hd.add_argument("seconds", nargs="?", type=float,
                     help="seconds of audio to price in sheets")
+    sheet_args(hd)
 
     rd = sub.add_parser("read", help="a scan -> audio")
     rd.add_argument("scans", nargs="+", help="scanned sheets, in playing order")
-    rd.add_argument("-o", "--out", help="output WAV (default: <first scan>_read.wav)")
-    rd.add_argument("--pitch", type=float, help="lane pitch in px (default: measured)")
+    us = rd.add_argument_group("usual")
+    us.add_argument("-o", "--out", help="output WAV (default: <first scan>_read.wav)")
+    us.add_argument("--denoise", action="store_true",
+                    help="turn the paper's hiss down by up to 10 dB; what was "
+                         "printed above 1.5 kHz loses 1 to 3 dB with it. "
+                         "Needs scipy")
+    us.add_argument("--air", action="store_true",
+                    help="keep what the paper has above the printed band, on "
+                         "sheets of two rows a sample and up: a brighter "
+                         "sound, none of it recorded")
+    rd = rd.add_argument_group("when a sheet reads wrong",
+                               "all of it is measured off the sheet otherwise")
+    rd.add_argument("--rows", type=int, choices=ROWS,
+                    help="rows per audio sample, for a sheet with a damaged "
+                         "clock: nothing else on it carries the number "
+                         "(default: measured off the clocks)")
     rd.add_argument("--upside-down", action="store_true",
                     help="the sheet was scanned the wrong way round: turn every "
                          "scan 180 degrees before reading it. Sheets whose two "
                          "clocks differ turn themselves; this is for one printed "
                          "without clocks, or before the clocks differed")
-    rd.add_argument("--rows", type=int, choices=ROWS,
-                    help="rows per audio sample, when the clocks cannot say "
-                         "(default: measured off them, 1 or 2). A sheet "
-                         "printed with --rows 3 or 4 always needs this, and "
-                         "one with --rows 2 whose clocks are damaged does too: "
-                         "nothing else on it carries the number")
-    rd.add_argument("--sr", type=int, help="samples per lane (default: measured)")
     rd.add_argument("--aperture", type=float, default=None,
                     help=f"px of lane the centroid looks at; narrower rejects "
                          f"grime, wider sees all of the stroke. Default is "
                          f"{APERTURE:g} px scaled by the sheet's own pitch, "
                          f"which is what the three geometries measured here "
                          f"want; a number given here is taken as it stands")
+    rd.add_argument("--pitch", type=float, help="lane pitch in px (default: measured)")
+    rd.add_argument("--sr", type=int, help="samples per lane (default: measured)")
     rd.add_argument("--no-pilot", dest="pilot", action="store_false", default=True,
                     help="ignore the sheet's clock lane and read it as audio")
-    rd.add_argument("--denoise", action="store_true",
-                    help="turn the paper's hiss down by up to 10 dB; what was "
-                         "printed above 1.5 kHz loses 1 to 3 dB with it. "
-                         "Needs scipy")
-    rd.add_argument("--air", action="store_true",
-                    help="keep what the paper has above the printed band, on "
-                         "sheets of two rows a sample and up: a brighter "
-                         "sound, none of it recorded")
 
     sub.add_parser("selftest", help="print a sheet, read it back, check it")
 

@@ -39,7 +39,7 @@ selftest ok: 10 lanes at 600 Hz, round trip 0.9998, clock 0.801 -> 0.988, ...
 **What you need:** Python 3, `numpy`, `Pillow`. Nothing else: printing and
 reading get by with those two.
 
-Optional: `scipy`, only for `picky.py` (a third-party strip reader) and `sigdep.py`; `sox`, only
+Optional: `scipy`, only for `read --denoise`, `picky.py` (a third-party strip reader) and `sigdep.py`; `sox`, only
 for preparing audio before printing, and any sox will do, from PATH or your own
 copy (§3).
 
@@ -319,6 +319,7 @@ scale is brought to the first one's rate.
 | `--upside-down` | if the sheet was printed before the clocks became different and plays backwards |
 | `--sr` | set the number of samples per lane by hand |
 | `--no-pilot` | read without the clocks (and without retiming) |
+| `--denoise` | if the paper's hiss is in the way: up to 10 dB less of it, for slightly duller highs. Needs `scipy` |
 
 ---
 

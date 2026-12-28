@@ -661,6 +661,46 @@ def declick(x, joins, n):
     return x
 
 
+def denoise(x, sr, floor=0.3, alpha=0.96):
+    """Turn the paper's hiss down where nothing louder was printed. Needs scipy.
+
+    One read, one level of noise per frequency: the 5th percentile of its power
+    over time. Taken per frequency, not off the quietest moments of the whole
+    read, because music has no quiet moments and would be called noise.
+
+    The gain is Ephraim and Malah's: each frame's estimate leans on the frame
+    before by `alpha`. Plain spectral subtraction decides every cell afresh and
+    leaves the noise as scattered blips, heard as a squelch. `floor` is the most
+    it turns anything down, -10 dB.
+    """
+    try:
+        from scipy.ndimage import gaussian_filter1d
+        from scipy.signal import istft, stft
+        from scipy.special import exp1
+    except ImportError:
+        raise ValueError("--denoise needs scipy: python -m pip install scipy")
+    n = 2 ** round(np.log2(sr / 26.5))      # about 38 ms: 256 at 6780 Hz
+    kw = dict(nperseg=n, noverlap=n * 3 // 4)
+    z = stft(x, boundary="even", **kw)[2]
+    power = np.abs(z) ** 2
+    # A lane read as silence is not quiet paper: left in, it is the percentile.
+    live = power.sum(0) > 1e-9 * power.sum(0).max()
+    if not live.any():
+        return x
+    # 0.58 is where that percentile of steady noise sits, against its mean.
+    noise = np.percentile(gaussian_filter1d(power[:, live], 6, axis=1), 5,
+                          axis=1).clip(1e-12 * power.max()) / 0.58
+    prev = power[:, 0] / noise
+    for t in range(power.shape[1]):
+        post = power[:, t] / noise
+        prior = (alpha * prev + (1 - alpha) * (post - 1).clip(0)).clip(floor ** 2)
+        wiener = prior / (1 + prior)
+        gain = (wiener * np.exp(exp1((wiener * post).clip(1e-6)) / 2)).clip(floor, 1)
+        prev = gain ** 2 * post
+        z[:, t] *= gain
+    return istft(z, **kw)[1][:len(x)]
+
+
 def full_scale(x):
     """What to divide `x` by so that its loudest fills a lane. 0 for silence.
 

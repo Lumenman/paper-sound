@@ -78,7 +78,7 @@ import wave
 import numpy as np
 from PIL import Image
 
-from read_tracks import (cumsum_at, cut_off, declick, find_tracks,
+from read_tracks import (cumsum_at, cut_off, declick, denoise, find_tracks,
                          full_scale, highpass, ink_lean, ink_level, ink_rows,
                          load_ink, odd_lane, resample, write_wav)
 
@@ -1741,6 +1741,9 @@ def do_read(args):
     song = np.concatenate([piece for piece, _ in songs])
     joins = lane_joins(songs)
     song = declick(highpass(song, BASELINE), joins, DECLICK)
+    if args.denoise:            # sheet by sheet: each has its own paper and ink
+        ends = np.cumsum([len(piece) for piece, _ in songs])[:-1]
+        song = np.concatenate([denoise(x, rate) for x in np.split(song, ends)])
     # Not <scan>.wav: `print song.wav` writes song.png, and reading that back
     # without -o used to write over the recording it was printed from.
     out = args.out or args.scans[0].rsplit(".", 1)[0] + "_read.wav"
@@ -1793,6 +1796,26 @@ def selftest():
     off = [np.std((highpass(x, BASELINE) - tone)[1000:-1000])
            for x in (steps, level(steps, 2000))]
     assert off[1] < 0.02 < 0.05 < off[0], f"steps between lanes left {off}"
+    # --denoise: steady hiss goes down close to its floor, a tone that comes and
+    # goes stays, and a lane lost to silence does not pass for quiet paper.
+    try:
+        import scipy  # noqa: F401 -- only --denoise wants it
+    except ImportError:
+        print("no scipy: --denoise not checked")
+    else:
+        t = np.arange(10 * 6780)
+        hiss = 0.05 * rng.normal(size=len(t))
+        tone = np.sin(2 * np.pi * t / 15.7) * (t // 6780 % 2)
+        x = hiss + tone
+        x[:6780] = 0
+        got = denoise(x, 6780)
+        assert len(got) == len(x), f"denoise: {len(x)} samples in, {len(got)} out"
+        rest = slice(2 * 6780 + 500, 3 * 6780 - 500)
+        down = 20 * np.log10(got[rest].std() / hiss[rest].std())
+        assert -10.5 < down < -8, f"the hiss moved by {down:.1f} dB, want -10"
+        on = slice(3 * 6780 + 500, 4 * 6780 - 500)
+        assert abs(got[on].std() / tone[on].std() - 1) < 0.02, "the tone moved"
+        assert not denoise(np.zeros(6780), 6780).any(), "silence made a sound"
     # The scorer's lag, whole and fractional and either way round: a read late
     # by 2.44 samples must score as the read it is, not as half a sample of
     # noise on top of it.
@@ -2485,6 +2508,10 @@ def main():
                          f"want; a number given here is taken as it stands")
     rd.add_argument("--no-pilot", dest="pilot", action="store_false", default=True,
                     help="ignore the sheet's clock lane and read it as audio")
+    rd.add_argument("--denoise", action="store_true",
+                    help="turn the paper's hiss down by up to 10 dB; what was "
+                         "printed above 1.5 kHz loses 1 to 3 dB with it. "
+                         "Needs scipy")
 
     sub.add_parser("selftest", help="print a sheet, read it back, check it")
 

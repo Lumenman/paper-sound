@@ -442,11 +442,32 @@ score holds to four figures). A number given on the flag is used as it stands.
 
 ## Files
 
+Printing and reading need only the first two; they work copied into a folder of
+their own.
+
 | | |
 |---|---|
+| **needed** | |
 | `paper_sound.py` | the format: print, holds, read, selftest |
 | `read_tracks.py` | raster work — loading a page, cutting it into lanes, resampling |
+| **handy** | |
+| `prep.bat` | gets speech ready to print; uses SoX |
+| `topdf.bat` | PNG sheet to PDF, to print at exactly 100%; uses `img2pdf` |
+| **measuring** | |
 | `bench.py` | scores a read against the audio that was printed |
+| `score.py` | the same for two finished wavs |
+| `align.py` | where a read slipped in time, second by second |
+| `slope.py` | read error against the steepness of the stroke |
+| `spec.py` | what the read has in its spectrum that the print did not |
+| `diversity.py` | what averaging several scans of a sheet buys |
+| `sigdep.py` | how much of the error follows from the stroke's shape; needs `diversity.py` |
+| `cmp_picky.py` | two reads of one sheet on one metric |
+| **the rest** | |
+| `cut_lanes.py` | cuts a scan into one picture per lane, for other readers |
+| `picky.py` | one such reader: a port of Patrick Feaster's Picture Kymophone |
+| `test_seconds.py` | tests for the measuring scripts and for what a sheet holds |
+
+How to run them is in [GUIDE.md](paper-sound/GUIDE.md).
 
 `paper_sound.py selftest` prints a sheet, reads it back and checks the geometry,
 the resampler's anti-aliasing, the skew estimate against a sheet drawn crooked,

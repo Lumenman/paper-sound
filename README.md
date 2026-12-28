@@ -307,7 +307,6 @@ is for when a measurement goes wrong.
 | `--upside-down` | off | turn every scan 180° before reading — only for sheets that cannot say which way up they lay, see below |
 | `--aperture` | `8` px scaled by the sheet's pitch | px of lane the centroid looks at. The one knob that still moves the score — see below |
 | `--pitch` | measured | force the lane pitch in px, if segmentation missed |
-| `--sr` | measured | force samples per lane, if sheets differ in height |
 | `--no-pilot` | clocks used | read the clock lanes as audio, giving up the timing: r 0.971 → 0.856 on one sheet, 0.970 → 0.608 on another |
 
 The knobs that used to sit here — `--sticky`, `--hp`, `--declick` — were swept

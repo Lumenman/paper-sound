@@ -1676,7 +1676,7 @@ def do_read(args):
         if note:
             print(f"{path}: {note}")
         timed, air = [], []
-        raw, sr, n0 = read_curves_page(ink, args.pitch, args.sr,
+        raw, sr, n0 = read_curves_page(ink, args.pitch,
                                        narrow=args.aperture,
                                        timed=timed if args.pilot else None)
         song, n, js, turned, nrows = pilot_retime(raw, sr, n0, args.pilot,
@@ -1740,10 +1740,10 @@ def do_read(args):
             # Sheet two may have gone through the scanner a percent larger, and
             # a percent of rate is a percent of pitch: one lane is one second on
             # every sheet, so stretching each sheet to the first sheet's rate is
-            # exact, not a guess.
+            # exact, not a guess. It was np.interp, which cost the second sheet
+            # up to 1.2 dB.
             print(f"  stretched to the first sheet's {rate} Hz")
-            song = np.interp(np.linspace(0, len(song) - 1, int(round(len(song) * rate / sr))),
-                             np.arange(len(song)), song)
+            song = to_rate(song, sr, rate)
             lane = round(lane * rate / sr)
         songs.append((song, lane))
         if args.air:
@@ -2180,6 +2180,25 @@ def selftest():
     r4 = np.corrcoef(highpass(got4, 31), highpass(sig[:len(got4)], 31))[0, 1]
     assert r4 > 0.95, f"three rows a sample round trip {r4:.4f}"
 
+    # Two sheets of unequal height with one treble tone on both: brought to the
+    # first one's rate, the second has to keep its level.
+    with tempfile.TemporaryDirectory() as tmp:
+        wav, back = os.path.join(tmp, "in.wav"), os.path.join(tmp, "back.wav")
+        tall = [os.path.join(tmp, f"t{k}.png") for k in (0, 1)]
+        write_wav(wav, np.sin(2 * np.pi * 0.23 * np.arange(8 * rate)), rate)
+        with contextlib.redirect_stdout(_io.StringIO()):
+            for png, high in zip(tall, ("38.1", "39.4")):
+                do_print(argparse.Namespace(
+                    audio=wav, out=png, paper=f"38.1x{high}", dpi=600,
+                    margin_mm=6.35, pitch=PITCH, start=0.0, pilot=True, rows=1))
+            do_read(argparse.Namespace(
+                scans=tall, out=back, pitch=None, upside_down=False, rows=None,
+                aperture=None, pilot=True, denoise=False, air=False))
+        both, _ = read_wav(back)
+    one, two = np.split(both, 2)
+    kept = two[rate:-rate].std() / one[rate:-rate].std()
+    assert abs(kept - 1) < 0.05, f"a taller second sheet reads at {kept:.2f} of its level"
+
     # Two clocks at the same rate: the sheet is symmetric after all, the reader
     # cannot know, and the one thing it must not do is decide in silence.
     same = got.copy()
@@ -2555,7 +2574,6 @@ def main():
                          f"which is what the three geometries measured here "
                          f"want; a number given here is taken as it stands")
     rd.add_argument("--pitch", type=float, help="lane pitch in px (default: measured)")
-    rd.add_argument("--sr", type=int, help="samples per lane (default: measured)")
     rd.add_argument("--no-pilot", dest="pilot", action="store_false", default=True,
                     help="ignore the sheet's clock lane and read it as audio")
 

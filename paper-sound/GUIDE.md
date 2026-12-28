@@ -318,7 +318,6 @@ scale is brought to the first one's rate.
 | `--upside-down` | if the sheet was printed before the clocks became different and plays backwards |
 | `--aperture` | the main read knob: the width of the centroid window in px. Turn it first if r is low (§9) |
 | `--pitch` | if segmentation missed the pitch |
-| `--sr` | set the number of samples per lane by hand |
 | `--no-pilot` | read without the clocks (and without retiming) |
 
 ---

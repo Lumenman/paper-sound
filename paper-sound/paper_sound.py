@@ -1453,7 +1453,12 @@ def thin(song, sr, rows, air=None):
         # Eased before the filter: a step between lanes is mostly treble, and
         # on a laser sheet it stood 8 dB over the paper twice a second.
         eased = declick(song, range(sr, len(song), sr), DECLICK)
-        air.append(to_rate(eased - lowpass(eased, 1 / rows), sr, 2 * keep))
+        top = eased - lowpass(eased, 1 / rows)
+        # On a laser sheet the steep strokes leave lone jumps in it, heard as a
+        # crackle: held to 4 sigma of the band, sigma being median / 0.6745.
+        cap = 4 * np.median(np.abs(top)) / 0.6745
+        top = np.clip(top, -cap, cap)
+        air.append(to_rate(top - lowpass(top, 1 / rows), sr, 2 * keep))
     return np.concatenate([filtered[k * sr:k * sr + keep * rows:rows]
                            for k in range(len(song) // sr)])
 
@@ -1851,8 +1856,11 @@ def selftest():
         got = to_rate(thin(full, 600 * per, per, air), 600, 1200) + air[0]
         off = np.abs(got - full[::per // 2]).reshape(20, -1)[:, 50:-50].max()
         assert off < 0.02, f"--air at {per} rows is off by {off:.3f}"
-        thin(np.repeat([1.0, -1.0] * 10, 600 * per), 600 * per, per, air)
-        assert np.abs(air[1][50:-50]).max() < 0.2, "--air clicks at the joins"
+        rough = 0.01 * rng.normal(size=len(t)) + np.repeat([1, -1] * 10, 600 * per)
+        rough[1000::1700] += 1
+        thin(rough, 600 * per, per, air)
+        crest = np.abs(air[1][50:-50]).max() / air[1].std()
+        assert crest < 12, f"--air crackles: peaks {crest:.0f} times its level"
 
     # A lane whose rows do not divide by the rows per sample still lasts what
     # it lasts: a tone has to come back in step from its first sample to its

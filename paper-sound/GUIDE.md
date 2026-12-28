@@ -320,6 +320,7 @@ scale is brought to the first one's rate.
 | `--sr` | set the number of samples per lane by hand |
 | `--no-pilot` | read without the clocks (and without retiming) |
 | `--denoise` | if the paper's hiss is in the way: up to 10 dB less of it, for slightly duller highs. Needs `scipy` |
+| `--air` | if the read sounds dull: a brighter top on sheets printed with `--rows 2` and up. It is the paper's, not the recording's |
 
 ---
 

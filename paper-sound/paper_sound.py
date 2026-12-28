@@ -1413,7 +1413,7 @@ def retime(song, sr, j, j_end=None):
     return np.concatenate(out)
 
 
-def thin(song, sr, rows):
+def thin(song, sr, rows, air=None):
     """One sample per `rows` printed rows: filtered, then lane by lane.
 
     The filter is the whole point of printing more than one row to a sample,
@@ -1433,6 +1433,9 @@ def thin(song, sr, rows):
     Measured, the choice is free either way -- per lane and across the join
     both score 25.04 dB on a digital two-row sheet -- so it is made on what is
     right rather than on decibels.
+
+    What the filter takes out is appended to `air`, a list, at two samples to
+    each one returned -- see `read --air`.
     """
     if rows < 2:
         return song
@@ -1446,6 +1449,11 @@ def thin(song, sr, rows):
     if sr % rows:
         song, sr = to_rate(song, sr, keep * rows), keep * rows
     filtered = lowpass(song, 1 / rows)
+    if air is not None:
+        # Eased before the filter: a step between lanes is mostly treble, and
+        # on a laser sheet it stood 8 dB over the paper twice a second.
+        eased = declick(song, range(sr, len(song), sr), DECLICK)
+        air.append(to_rate(eased - lowpass(eased, 1 / rows), sr, 2 * keep))
     return np.concatenate([filtered[k * sr:k * sr + keep * rows:rows]
                            for k in range(len(song) // sr)])
 
@@ -1507,13 +1515,14 @@ def clock_order(rates, verb):
     return False, None
 
 
-def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
+def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None, air=None):
     """Retime a read off its clock lanes and cut them off the ends.
 
     `timed` is the list read_curves_page was given: not empty, the lanes are on
     the clocks' time already and only the turn, the speed and the cut are left.
     What pilot_timebase still finds on such a sheet is its own error at the ends
-    of a lane, up to 0.3 samples on one that never left the computer.
+    of a lane, up to 0.3 samples on one that never left the computer. `air` is
+    thin()'s.
 
     -> (song, lanes, per-clock timebases, turned, rows per sample). `rows`
     overrides what the clocks say about the sheet's speed, and is the only way
@@ -1543,7 +1552,7 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
     """
     if not pilot or len(song) < 3 * sr:
         song = level(song, sr, BASELINE * (rows or 1))
-        return thin(song, sr, rows or 1), n, [], False, rows or 1
+        return thin(song, sr, rows or 1, air), n, [], False, rows or 1
     def ends(song):
         last = len(song) // sr - 1
         got = [(k, pilot_timebase(song[k * sr:(k + 1) * sr], rows=rows))
@@ -1577,7 +1586,7 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
     js = [j for _, j, _, _ in got]
     if not js:
         song = level(song, sr, BASELINE * (rows or 1))
-        return thin(song, sr, rows or 1), n, js, turned, rows or 1
+        return thin(song, sr, rows or 1, air), n, js, turned, rows or 1
     if len(js) == 1:
         # One clock is the sheet saying something went wrong at the other end,
         # and it used to say it in silence. A clock is the FIRST lane and the
@@ -1628,7 +1637,7 @@ def pilot_retime(song, sr, n, pilot=True, rows=None, timed=None):
               f"with --rows 3 or 4 reads like this too, and needs it said")
     rows = measured if rows is None else rows
     song = level(song, sr, BASELINE * rows)
-    return thin(song, sr, rows), n - len(js), js, turned, rows
+    return thin(song, sr, rows, air), n - len(js), js, turned, rows
 
 
 def lane_joins(songs):
@@ -1654,7 +1663,7 @@ def lane_joins(songs):
 
 
 def do_read(args):
-    songs, rate = [], None
+    songs, tops, rate = [], [], None
     for path in args.scans:
         ink = load_ink(path)
         if args.upside_down:
@@ -1666,12 +1675,12 @@ def do_read(args):
         note = retouched(ink)
         if note:
             print(f"{path}: {note}")
-        timed = []
+        timed, air = [], []
         raw, sr, n0 = read_curves_page(ink, args.pitch, args.sr,
                                        narrow=args.aperture,
                                        timed=timed if args.pilot else None)
         song, n, js, turned, nrows = pilot_retime(raw, sr, n0, args.pilot,
-                                                  args.rows, timed)
+                                                  args.rows, timed, air)
         if turned:
             print(f"{path}: the clocks read back in the wrong order -- the "
                   f"sheet went on the glass upside down; the read has been "
@@ -1737,6 +1746,12 @@ def do_read(args):
                              np.arange(len(song)), song)
             lane = round(lane * rate / sr)
         songs.append((song, lane))
+        if args.air:
+            if not air:
+                print(f"{path}: one row a sample, so nothing above the audio "
+                      f"was scanned and --air has nothing to add")
+            tops.append(to_rate(air[0], len(air[0]), 2 * len(song)) if air
+                        else np.zeros(2 * len(song)))
 
     song = np.concatenate([piece for piece, _ in songs])
     joins = lane_joins(songs)
@@ -1744,6 +1759,10 @@ def do_read(args):
     if args.denoise:            # sheet by sheet: each has its own paper and ink
         ends = np.cumsum([len(piece) for piece, _ in songs])[:-1]
         song = np.concatenate([denoise(x, rate) for x in np.split(song, ends)])
+        tops = [denoise(x, 2 * rate) for x in tops]
+    if any(x.any() for x in tops):
+        song = to_rate(song, rate, 2 * rate) + np.concatenate(tops)
+        rate *= 2
     # Not <scan>.wav: `print song.wav` writes song.png, and reading that back
     # without -o used to write over the recording it was printed from.
     out = args.out or args.scans[0].rsplit(".", 1)[0] + "_read.wav"
@@ -1824,6 +1843,16 @@ def selftest():
         r, _, _ = align(np.fft.irfft(spec * np.exp(-2j * np.pi * f * late),
                                      len(sig)), sig)
         assert r > 0.999, f"a read {late} samples late aligned at r={r:.4f}"
+
+    # --air: the band thin() drops, put back, is the read it was given.
+    for per in (2, 4):
+        t, air = np.arange(20 * 600 * per) / (600 * per), []
+        full = np.sin(2 * np.pi * 40 * t) + np.sin(2 * np.pi * 450 * t)
+        got = to_rate(thin(full, 600 * per, per, air), 600, 1200) + air[0]
+        off = np.abs(got - full[::per // 2]).reshape(20, -1)[:, 50:-50].max()
+        assert off < 0.02, f"--air at {per} rows is off by {off:.3f}"
+        thin(np.repeat([1.0, -1.0] * 10, 600 * per), 600 * per, per, air)
+        assert np.abs(air[1][50:-50]).max() < 0.2, "--air clicks at the joins"
 
     # A lane whose rows do not divide by the rows per sample still lasts what
     # it lasts: a tone has to come back in step from its first sample to its
@@ -2512,6 +2541,10 @@ def main():
                     help="turn the paper's hiss down by up to 10 dB; what was "
                          "printed above 1.5 kHz loses 1 to 3 dB with it. "
                          "Needs scipy")
+    rd.add_argument("--air", action="store_true",
+                    help="keep what the paper has above the printed band, on "
+                         "sheets of two rows a sample and up: a brighter "
+                         "sound, none of it recorded")
 
     sub.add_parser("selftest", help="print a sheet, read it back, check it")
 

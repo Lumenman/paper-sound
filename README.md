@@ -294,6 +294,7 @@ that goes wrong, plus one real tuning knob.
 | `--aperture` | `8` px scaled by the sheet's pitch | px of lane the centroid looks at. The one knob that still moves the score — see below |
 | `--no-pilot` | clocks used | read the clock lanes as audio, giving up the timing: r 0.971 → 0.856 on one sheet, 0.970 → 0.608 on another |
 | `--denoise` | off | turn the paper's hiss down by up to 10 dB. On one inkjet sheet of voice 11.9 → 13.7 dB, on a laser one 13.5 → 13.9, on music without pauses nothing gained. What was printed above 1.5 kHz loses 1–3 dB. Needs `scipy` |
+| `--air` | off | on sheets of two rows a sample and up, keep what the paper has above the printed band, up to twice its width. Sounds brighter, but **none of it was recorded**: it is the ragged edge of the ink, partly following the speech. The audio below it is unchanged, the wav comes out at twice the rate. Goes well with `--denoise`, which quiets it in the pauses |
 
 The knobs that used to sit here — `--sticky`, `--hp`, `--declick` — were swept
 over a real sheet and moved r by 0.0002 to 0.002. Their mechanisms are real,

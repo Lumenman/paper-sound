@@ -312,6 +312,7 @@ scale is brought to the first one's rate.
 |---|---|
 | **usual** | |
 | `--denoise` | if the paper's hiss is in the way: up to 10 dB less of it, for slightly duller highs. Needs `scipy` |
+| `--detone` | if there is a steady whistle over the whole recording: finds it by itself and takes it out (§10) |
 | `--air` | if the read sounds dull: a brighter top on sheets printed with `--rows 2` and up. It is the paper's, not the recording's |
 | **when a sheet reads wrong** | |
 | `--rows` | if the sheet was printed at 2 and up and a clock is damaged: nothing else on it carries this number |
@@ -487,24 +488,22 @@ this:
 On another scanner the frequency will be different; look for the highest
 **narrow** peak whose period is close to a whole number of rows.
 
-**Suppressing it**: with a narrow notch filter, outside the reader, when
-listening:
+**Suppressing it** is `read --detone`: it finds the tone by itself, takes out
+20 Hz around it and prints where it was. If it finds nothing and you still hear
+one, take the frequency from `spec.py` and use a narrow filter outside:
 
 ```
-sox back.wav clean.wav equalizer 823.4 40q -30
-sox back.wav clean.wav equalizer 1647  40q -30    # a sheet at --rows 2
+sox back.wav clean.wav bandreject 823  20h
+sox back.wav clean.wav bandreject 1647 20h    # a sheet at --rows 2
 ```
 
-A high Q (`40q`) is essential: the whine is a pure tone, and the speech around
-it has to stay intact.
+Keep it narrow: 20 Hz is enough, and the speech around it has to stay intact.
 
-**Why this is not in the reader itself.** The frequency belongs to a particular
-glass, not to the format, so a fixed notch in `read` is impossible.
-Subtracting a common per-row pattern was tried and cost more than the tone
-itself. This is a matter of listening comfort, not of fixing the read: **the
-correlation barely moves with the notch, but it sounds noticeably better**. You
-can check the notch did not eat anything useful with the same `score.py`
-before and after.
+**Why it is not on by default.** The frequency belongs to a particular glass, so
+it has to be looked for, and a long note looks much like a whistle. What tells
+them apart is the two clock lanes, where there is no music; a faint whistle
+drowns in their noise and is missed. You can check the filter did not eat
+anything useful with the same `score.py` before and after.
 
 ---
 
@@ -603,7 +602,7 @@ first.
 | r near zero, sound unrecognisable | the sheet was segmented at the wrong pitch | `--pitch` by hand; check whether the edge of the glass got into the scan |
 | everything after some second is shifted | an extra "lane" in the grid | the `lane N of M` warning; crop the scan to the paper |
 | dull sound and hiss | levels tweaked or a white point set while scanning | rescan with no adjustments |
-| a thin pure tone over the recording | periodicity of the glass | `spec.py`, then `sox equalizer` (§10) |
+| a thin pure tone over the recording | periodicity of the glass | `read --detone`; if it finds nothing, `spec.py`, then `sox bandreject` (§10) |
 | a click once a second | a lane joint; smoothed by itself when read in one command | read all sheets in one call |
 | the recording is three or four times as long and lower | a sheet at 3 or 4 read without `--rows` | the `--rows` the reader named (§7) |
 | the recording is twice as long and lower | strips played row-per-sample without accounting for `--rows 2` | give the row rate (§11) |

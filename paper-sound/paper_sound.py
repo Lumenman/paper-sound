@@ -78,9 +78,9 @@ import wave
 import numpy as np
 from PIL import Image
 
-from read_tracks import (cumsum_at, cut_off, declick, denoise, find_tracks,
-                         full_scale, highpass, ink_lean, ink_level, ink_rows,
-                         load_ink, odd_lane, resample, write_wav)
+from read_tracks import (cumsum_at, cut_off, declick, denoise, find_tones,
+                         find_tracks, full_scale, highpass, ink_lean, ink_level,
+                         ink_rows, load_ink, notch, odd_lane, resample, write_wav)
 
 # ------------------------------------------------------------------- defaults
 # Every default lives here; the command line only overrides them. Change a
@@ -1681,6 +1681,7 @@ def do_read(args):
                                        timed=timed if args.pilot else None)
         song, n, js, turned, nrows = pilot_retime(raw, sr, n0, args.pilot,
                                                   args.rows, timed, air)
+        n_raw = sr                   # rows a lane was read on, before thin()
         if turned:
             print(f"{path}: the clocks read back in the wrong order -- the "
                   f"sheet went on the glass upside down; the read has been "
@@ -1745,6 +1746,19 @@ def do_read(args):
             print(f"  stretched to the first sheet's {rate} Hz")
             song = to_rate(song, sr, rate)
             lane = round(lane * rate / sr)
+        if args.detone:
+            # Off the whole lanes, clocks and all, and off each sheet by itself.
+            if len(js) < 2:
+                print(f"{path}: --detone goes by both clocks and they were not "
+                      f"read, so nothing was taken out")
+            else:
+                hz = find_tones(raw[n_raw:-n_raw], (raw[:n_raw], raw[-n_raw:]),
+                                n_raw * nrows, rate / 2)
+                for t in hz:
+                    song = notch(song, rate, t)
+                print(f"{path}: " + ("took out a steady tone at "
+                                     + ", ".join(f"{t:.0f}" for t in hz) + " Hz"
+                                     if hz else "no steady tone found"))
         songs.append((song, lane))
         if args.air:
             if not air:
@@ -1835,6 +1849,23 @@ def selftest():
         on = slice(3 * 6780 + 500, 4 * 6780 - 500)
         assert abs(got[on].std() / tone[on].std() - 1) < 0.02, "the tone moved"
         assert not denoise(np.zeros(6780), 6780).any(), "silence made a sound"
+    # --detone: a whistle over the whole sheet is found and goes; a note held just
+    # as long is not on the clocks and stays.
+    t = np.arange(12 * 6780) / 6780
+    note = 0.2 * np.sin(2 * np.pi * 1576 * t)
+    whistle = 0.1 * np.sin(2 * np.pi * 823 * t)
+    x = 0.05 * rng.normal(size=len(t)) + whistle
+    for per, end in ((PILOT, 0), (PILOT_END, 11)):
+        x[end * 6780:(end + 1) * 6780] += pilot_lane(6780, per)
+    x[6780:-6780] += note[6780:-6780]
+    got = find_tones(x[6780:-6780], (x[:6780], x[-6780:]), 6780, 3390)
+    assert len(got) == 1 and abs(got[0] - 823) < 3, f"tones found: {got}"
+    def amp(y, hz):
+        mid = slice(2 * 6780, 10 * 6780)
+        return 2 * abs(np.mean(y[mid] * np.exp(-2j * np.pi * hz * t[mid])))
+    y = notch(x, 6780, got[0])
+    assert amp(y, 823) < 0.03, f"{amp(y, 823):.3f} of a 0.1 whistle left"
+    assert abs(amp(y, 1576) - 0.2) < 0.005, "the note went with the whistle"
     # The scorer's lag, whole and fractional and either way round: a read late
     # by 2.44 samples must score as the read it is, not as half a sample of
     # noise on top of it.
@@ -2193,7 +2224,8 @@ def selftest():
                     margin_mm=6.35, pitch=PITCH, start=0.0, pilot=True, rows=1))
             do_read(argparse.Namespace(
                 scans=tall, out=back, pitch=None, upside_down=False, rows=None,
-                aperture=None, pilot=True, denoise=False, air=False))
+                aperture=None, pilot=True, denoise=False, detone=False,
+                air=False))
         both, _ = read_wav(back)
     one, two = np.split(both, 2)
     kept = two[rate:-rate].std() / one[rate:-rate].std()
@@ -2552,6 +2584,9 @@ def main():
                     help="turn the paper's hiss down by up to 10 dB; what was "
                          "printed above 1.5 kHz loses 1 to 3 dB with it. "
                          "Needs scipy")
+    us.add_argument("--detone", action="store_true",
+                    help="take out a steady whistle the scanner or the printer "
+                         "left, found by itself above 600 Hz. Needs both clocks")
     us.add_argument("--air", action="store_true",
                     help="keep what the paper has above the printed band, on "
                          "sheets of two rows a sample and up: a brighter "

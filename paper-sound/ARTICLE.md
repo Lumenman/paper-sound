@@ -59,12 +59,11 @@ lands in the audio as a pure tone. Blank paper with no ink at all shows the
 same stripe, so it is the glass, not the toner. A sheet printed at two rows per
 sample sings at 1647 Hz instead: the same 8 rows of paper.
 
-Nothing in the reader suppresses it. Subtracting a common per-row pattern was
-tried, and it also subtracts the part of the sound that every lane shares,
-which costs more than the tone. A narrow notch at listening time
-(`sox ... equalizer 823.4 40q -30`) barely moves the correlation and makes it
-sound much better. The frequency belongs to one particular scanner, so it
-cannot be a constant in the reader.
+Subtracting a common per-row pattern was tried, and it also subtracts the part
+of the sound that every lane shares, which costs more than the tone. What works
+is a narrow notch, 20 Hz wide. The frequency belongs to one particular scanner,
+so it cannot be a constant in the reader: `read --detone` looks for it, and
+tells it from a long note by the two clock lanes, where no music was printed.
 
 ## The test bench lied for three weeks
 

@@ -291,9 +291,9 @@ checks that one sheet comes out and then two.
 
 ### `read`
 
-Everything about the sheet is measured off it. `--denoise` and `--air` change
-the sound and go together or alone, `--air` from two rows a sample up; the rest
-is for when a measurement goes wrong.
+Everything about the sheet is measured off it. `--denoise`, `--detone`
+and `--air` change the sound and go together or alone, `--air` from two rows a
+sample up; the rest is for when a measurement goes wrong.
 
 | option | default | what it does |
 |---|---|---|
@@ -301,6 +301,7 @@ is for when a measurement goes wrong.
 | **usual** | | |
 | `-o, --out` | `<first scan>_read.wav` | output wav |
 | `--denoise` | off | turn the paper's hiss down by up to 10 dB. On one inkjet sheet of voice 11.9 → 13.7 dB, on a laser one 13.5 → 13.9, on music without pauses nothing gained. What was printed above 1.5 kHz loses 1–3 dB. Needs `scipy` |
+| `--detone` | off | take out a steady whistle the scanner or the printer left, up to three of them, 20 Hz around each. Finds them itself above 600 Hz and prints where they were. A long note is safe: a whistle has to be on both clock lanes as well, where no music is, so a sheet without two clocks is left alone. Faint whistles are missed rather than guessed at |
 | `--air` | off | on sheets of two rows a sample and up, keep what the paper has above the printed band, up to twice its width. Sounds brighter, but **none of it was recorded**: it is the ragged edge of the ink, partly following the speech. The audio below it is unchanged, the wav comes out at twice the rate. Goes well with `--denoise`, which quiets it in the pauses |
 | **when a sheet reads wrong** | | |
 | `--rows` | measured off the clocks | rows of paper per audio sample, for a sheet printed at `2` and up whose clocks are damaged: nothing else on a sheet carries the number. Thinning takes **both** clocks agreeing: reading one row as two costs the top half of the band (35.8 dB against 16.7) and the wav will not give it back, while reading two as one costs a `sox speed` and nothing else, so a lone clock buys the cheap mistake and names the flag |
@@ -410,8 +411,8 @@ score holds to four figures). A number given on the flag is used as it stands.
   gaussian sigma, 1.10 in the best of the four corners. That
   is the format's largest single loss, some 17 dB, and nothing here goes below
   it. And the scanner's
-  own 823 Hz stripe, +16.7 dB over the source inside the band, which nothing in
-  the reader suppresses -- a periodicity of **8.00 scan rows**, which is the
+  own 823 Hz stripe, +16.7 dB over the source inside the band, which the reader
+  takes out only when asked, with `--detone` -- a periodicity of **8.00 scan rows**, which is the
   glass rather than the print: it lands at an eighth of the sheet's paper-row
   rate, so the same stripe sings at 1646 Hz on a `--rows 2` sheet, and another
   scanner will have a period of its own. The remainder is not broken down: impulse noise,

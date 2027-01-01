@@ -23,6 +23,12 @@ import zlib
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
+TONES = 3     # the most tones find_tones() names on a sheet
+TONE_DB = 6   # how far a tone stands over its neighbours in the read
+CLOCK_DB = 8  # and in each clock lane
+CLOCK_UNDER = 10  # dB it may be quieter there than in the read. Tones off paper
+              # are 6 at most, notes on a clean sheet 15 and up
+TONE_LOW = 600  # Hz. A harpsichord's 526 got past both clocks on 1 read of 198
 INK = 0.02    # ink threshold, as a fraction of the strongest ink present
 HEADROOM = 1.3  # how far above the 99.9th percentile write_wav() puts full
                 # scale. Speech reaches 1.2 of its own 99.9th percentile and a
@@ -699,6 +705,64 @@ def denoise(x, sr, floor=0.3, alpha=0.96):
         prev = gain ** 2 * post
         z[:, t] *= gain
     return istft(z, **kw)[1][:len(x)]
+
+
+def find_tones(song, clocks, sr, top):
+    """Steady tones the scanner or the printer laid over a read, up to `top` Hz,
+    loudest first.
+
+    Two things have to agree. The tone never stops: it stands out of the 10th
+    percentile of each frequency's power over time, where speech leaves nothing.
+    Music can: the harpsichord here holds 788 and 1576 Hz as steadily as any
+    scanner. So it has to be in both `clocks` too, the lanes no music was printed
+    in, and about as loud there. Over their own noise alone is not enough: a
+    clock that never saw paper has next to none, and its harmonics stand out.
+
+    Under TONE_LOW nothing is looked for: the voice lives there.
+    """
+    def level(x):                   # dB a sine of each frequency would have
+        w = np.hanning(x.shape[-1])
+        x = x - x.mean(-1, keepdims=True)
+        return 20 * np.log10(np.abs(np.fft.rfft(x * w)) / w.sum() + 1e-9)
+
+    n = 2 ** round(np.log2(sr / 3.3))       # about 0.3 s: 2048 at 6780 Hz
+    if len(song) < 8 * n:
+        return []
+    strips = np.lib.stride_tricks.sliding_window_view
+    each = strips(song, n)[::n // 2]
+    # A lane read as silence is not quiet paper: left in, it is the percentile.
+    each = each[each.std(1) > 1e-4 * song.std()]
+    here = np.percentile(level(each), 10, axis=0)
+    f, near = np.fft.rfftfreq(n, 1 / sr), int(150 * n / sr)
+    high = here - np.median(strips(np.pad(here, near, mode="reflect"),
+                                   2 * near + 1), axis=1)
+    high[(f < TONE_LOW) | (f > top - 25)] = 0
+    tones = []
+    while len(tones) < TONES and high.max() > TONE_DB:
+        k = high.argmax()
+        high[np.abs(f - f[k]) < 25] = 0
+        for lane in clocks:
+            there, off = level(lane), np.abs(np.fft.rfftfreq(len(lane), 1 / sr) - f[k])
+            peak = there[off < 8].max()
+            if (peak < np.median(there[off < 150]) + CLOCK_DB
+                    or peak < here[k] - CLOCK_UNDER):
+                break
+        else:
+            a, b, c = here[k - 1:k + 2]     # a bin is 3 Hz: where between them
+            tones.append(float((k + (a - c) / 2 / (a - 2 * b + c)) * sr / n))
+    return tones
+
+
+def notch(x, sr, hz, width=20):
+    """Take out one frequency, `width` Hz at half power, without moving the rest.
+
+    The line is wider than a sine, since the scanner's carriage sways: 10 Hz
+    leaves 2 to 6 dB more of it, and past 20 the audio pays for what is gained.
+    """
+    f = np.fft.rfftfreq(len(x), 1 / sr)
+    off = (f * f - hz * hz) ** 2
+    return np.fft.irfft(np.fft.rfft(x) * np.sqrt(off / (off + (f * width) ** 2)),
+                        len(x))
 
 
 def full_scale(x):
